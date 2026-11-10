@@ -144,6 +144,8 @@ MAX_INPUT_BYTES = 10 * 1024 * 1024
 TIER1_DOMAINS = [
     'nature.com', 'science.org', 'gov', 'edu', 'who.int', 'nih.gov',
     'cdc.gov', 'bls.gov', 'census.gov', 'europa.eu', 'un.org',
+    # pt-BR: Brazilian government, statistics and labour-research bodies
+    'gov.br', 'ibge.gov.br', 'ipea.gov.br', 'dieese.org.br', 'ilo.org', 'oecd.org',
     'ieee.org', 'acm.org', 'arxiv.org', 'pubmed.ncbi',
 ]
 
@@ -151,6 +153,9 @@ TIER2_DOMAINS = [
     'reuters.com', 'apnews.com', 'bbc.com', 'nytimes.com',
     'washingtonpost.com', 'economist.com', 'forbes.com', 'hbr.org',
     'mckinsey.com', 'gartner.com', 'statista.com', 'pew', 'gallup.com',
+    # pt-BR: national press and research institutions
+    'folha.uol.com.br', 'estadao.com.br', 'valor.globo.com', 'g1.globo.com',
+    'exame.com', 'fgv.br', 'agenciabrasil.ebc.com.br',
 ]
 
 LANGUAGE_PROFILES: dict[str, dict[str, Any]] = {
@@ -208,6 +213,32 @@ LANGUAGE_PROFILES: dict[str, dict[str, Any]] = {
         # Keep the existing fallback until a validated Indonesian readability
         # formula is available in this analyzer.
         'readability_model': 'flesch',
+    },
+    'pt': {
+        # Portuguese (pt-BR first). Detected from frontmatter or from
+        # Portuguese-only orthography (ã/õ/ç and -ção/-ões endings).
+        'summary_labels': (
+            r'resposta (?:r[aá]pida|curta|direta)', r'em resumo', r'resumindo',
+            r'principais pontos', r'o essencial', r'pontos-chave', r'TL;?DR',
+        ),
+        'about_patterns': (
+            r'/sobre(?:-n[oó]s)?(?:[/?#]|$)', r'\bquem somos\b', r'\bsobre n[oó]s\b',
+        ),
+        'contact_patterns': (
+            r'/contato(?:[/?#]|$)', r'\bfale conosco\b', r'\bcontato\b',
+        ),
+        'first_person_patterns': (
+            r'\b(?:n[oó]s|nossa equipe)\s+(?:testamos|analisamos|medimos|comparamos|'
+            r'encontramos|revisamos|avaliamos|levantamos)\b',
+            r'\b(?:na|pela)\s+nossa\s+experi[eê]ncia\b',
+            r'\b(?:testamos|analisamos|medimos|comparamos|revisamos|avaliamos)\s+\d+',
+        ),
+        'methodology_patterns': (
+            r'\b(?:metodologia|amostra|tamanho da amostra|m[eé]todo de pesquisa|crit[eé]rios)\b',
+            r'\b(?:testamos|medimos|analisamos|comparamos)\b[^.\n]{0,180}'
+            r'(?:\d|https?://|\[[^\]\n]{1,300}\]\(https?://)',
+        ),
+        'readability_model': 'flesch_pt',
     },
     'tr': {
         'summary_labels': (r'özet', r'özetle', r'kısaca'),
@@ -583,6 +614,9 @@ def _detect_language(frontmatter: dict[str, Any], body: str) -> str:
     letters = len(re.findall(r'[^\W\d_]', body, re.UNICODE))
     if strong_turkish_markers >= 2 and strong_turkish_markers / max(letters, 1) >= 0.002:
         return 'tr'
+    portuguese_markers = len(re.findall(r'[ãõç]|ção\b|ões\b', body, re.IGNORECASE))
+    if portuguese_markers >= 5 and portuguese_markers / max(letters, 1) >= 0.003:
+        return 'pt'
     return 'en'
 
 
@@ -915,6 +949,24 @@ def analyze_readability(text: str, language: str = 'en') -> dict[str, Any]:
             'reading_time_minutes': round(word_count / 238, 1),
             'avg_sentence_length': round(avg_sentence_len, 1),
             'mean_syllables_per_word': round(mean_syllables, 2),
+            'estimated': False,
+        }
+
+    if LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])["readability_model"] == 'flesch_pt':
+        # Flesch adapted to Portuguese (Martins et al., 1996): base 248.835.
+        # Syllables approximated by vowel groups, which suits Portuguese spelling.
+        syllables = sum(
+            max(1, len(re.findall(r'[aeiouáéíóúâêôãõàü]+', word.lower()))) for word in words
+        )
+        asw = syllables / max(word_count, 1)
+        score = max(0.0, min(100.0, 248.835 - 1.015 * avg_sentence_len - 84.6 * asw))
+        return {
+            'reading_model': 'flesch_pt',
+            'reading_ease': round(score, 1),
+            'flesch_reading_ease': round(score, 1),
+            'reading_time_minutes': round(word_count / 238, 1),
+            'avg_sentence_length': round(avg_sentence_len, 1),
+            'mean_syllables_per_word': round(asw, 2),
             'estimated': False,
         }
 
@@ -1305,7 +1357,8 @@ def analyze_ai_citation_readiness(content: str, headings_info: dict[str, Any],
             re.IGNORECASE,
         ))
         has_definition = bool(re.search(
-            r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan)',
+            r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan'
+        r'|é|são|significa|refere-se a|consiste em|nada mais é)',
             section,
             re.IGNORECASE,
         ))
@@ -1331,7 +1384,8 @@ def analyze_ai_citation_readiness(content: str, headings_info: dict[str, Any],
 
     # Entity clarity: detect defined terms (bold terms followed by explanations)
     entity_definitions = len(re.findall(
-        r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan)',
+        r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan'
+        r'|é|são|significa|refere-se a|consiste em|nada mais é)',
         content,
     ))
 
