@@ -88,6 +88,7 @@ plugin straddles. Findings against any of these are in scope:
 | T10 | Package-manager runtime (`pip`, `npx -y`, `patchright install`) | binary substitution, runtime CVE |
 | T11 | `sync_flow.py` upstream FLOW corpus (instruction surface) | upstream tamper, indirect prompt injection |
 | T12 | Project-root files (`BRAND.md`, `VOICE.md`, `DISCOURSE.md`) auto-loaded into orchestrator system prompt (v1.8.0) | indirect prompt injection via poisoned project repo |
+| T13 | Delivery pipeline (`blog_preflight.py`, `blog_render.py`, `generate_hero.py`, `blog_studio_status.py`: Patchright/Chromium, WeasyPrint, outbound link checks) | SSRF, symlink traversal, hostile HTML/SVG, paid API spend without `--allow-paid` |
 
 ### T12 detail (added in v1.8.0)
 
@@ -285,9 +286,12 @@ The repo's `CHANGELOG.md` references the security commits.
 1. **Use the lock file**: `pip install --require-hashes -r
    skills/<skill>/scripts/requirements.lock`. The `setup_environment.py`
    wrapper does this automatically when a `.lock` file is present.
-2. **Pin the MCP server**: `.mcp.example.json` already pins
-   `@ycse/nanobanana-mcp@1.1.1`. Do not remove the version pin when
-   copying to your own `.mcp.json`.
+2. **Use direct Gemini API for image generation (or keep legacy MCP pinned)**:
+   Google shut down the preview image models accepted by
+   `@ycse/nanobanana-mcp@1.1.1` on 2026-06-25, so prefer the direct API path
+   (`scripts/generate_hero.py --allow-paid`, default `gemini-nano-banana-2.1`).
+   If you test any MCP server in `.mcp.json`, always keep an explicit package
+   version pin.
 3. **Use `--global` for `setup_image_mcp.py`** (the default since
    commit f48a719). This writes to `~/.claude/settings.json` (mode 0600,
    user-private) instead of the project-tracked `.mcp.json`.

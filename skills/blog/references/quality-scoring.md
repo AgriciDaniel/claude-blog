@@ -134,12 +134,10 @@ When reporting issues, classify by priority:
 - Missing the internal Article-or-BlogPosting/Person/either-Organization-or-BreadcrumbList schema heuristic
 - Material claims lack enough reliable evidence for the reader to verify them
 - Missing meta description
-- Title tag outside 40-60 character range
 - No internal links
 - Flesch score outside 55-75 range
 - No OG/social meta tags
 - Paragraphs whose pacing or mixed ideas reduce comprehension
-- Passive voice > 15%
 
 ### Medium Priority
 - A chart is absent where comparison or trend data would be materially clearer as a visual
@@ -167,15 +165,14 @@ These can be detected programmatically:
 ### Content Quality
 1. Paragraph density and structure (descriptive signal; escalate only when
    review confirms a comprehension problem, never from length alone)
-2. Sentence count per paragraph (flag > 3 sentences)
-3. Flesch-Kincaid score (default target 60-70, acceptable 55-75; adjust for audience)
-4. Heading usefulness and hierarchy (descriptive observation)
-5. Optional summary presence when it materially helps the selected content type
-6. Average sentence length (descriptive only)
-7. Sentence-length distribution (descriptive only)
-8. Passive voice sample (review in context; no universal threshold)
-9. Configured project style-list terms (advisory only; never a score or authorship signal)
-10. Transition word sample (review for repetition; no universal threshold)
+2. Flesch-Kincaid score (default target 60-70, acceptable 55-75; adjust for audience)
+3. Heading usefulness and hierarchy (descriptive observation)
+4. Optional summary presence when it materially helps the selected content type
+5. Average sentence length (descriptive only)
+6. Sentence-length distribution (descriptive only)
+7. Passive voice sample (review in context; no universal threshold)
+8. Configured project style-list terms (advisory only; never a score or authorship signal)
+9. Transition word sample (review for repetition; no universal threshold)
 
 ### SEO Optimization
 11. Title clarity and visible-content consistency

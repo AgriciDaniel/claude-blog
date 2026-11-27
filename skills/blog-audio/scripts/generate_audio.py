@@ -6,9 +6,9 @@ Converts prepared text to speech using Google's Gemini TTS models.
 The default model is flash38 (gemini-3.8-flash-tts). The 3.1 and 2.5 aliases
 retain the generate_content compatibility path but are deprecated: Google's
 deprecations page (https://ai.google.dev/gemini-api/docs/deprecations, checked
-2026-10-12) lists gemini-3.1-flash-tts-preview, gemini-2.5-flash-preview-tts and
-gemini-2.5-pro-preview-tts with a shutdown date of 2026-11-17 (the earliest
-possible date). Using one prints a deprecation warning on stderr. The 3.8
+2026-11-27) lists gemini-3.1-flash-tts-preview, gemini-2.5-flash-preview-tts and
+gemini-2.5-pro-preview-tts with a shutdown date of 2026-12-18 (extended from
+2026-11-17). Using one prints a deprecation warning on stderr. The 3.8
 aliases use unary WAV responses from the Interactions API.
 
 Cost control: each chunk is one billed API call. A run that needs more than
@@ -67,11 +67,11 @@ MODELS = {
 
 DEFAULT_MODEL = "flash38"
 DEFAULT_MAX_CHUNKS = 12
-# Aliases that resolve to models Google lists for shutdown on 2026-11-17.
+# Aliases that resolve to models Google lists for shutdown on 2026-12-18.
 DEPRECATED_MODEL_ALIASES = frozenset(
     {"flash", "flash31", "pro", "legacy-flash25", "legacy-pro25"}
 )
-DEPRECATED_SHUTDOWN_DATE = datetime(2026, 11, 17, tzinfo=timezone.utc)
+DEPRECATED_SHUTDOWN_DATE = datetime(2026, 12, 18, tzinfo=timezone.utc)
 API_KEY_ENV_VARS = ("GOOGLE_AI_API_KEY", "GEMINI_API_KEY")
 
 # Audio constants (Gemini TTS output format)
@@ -729,7 +729,7 @@ def main():
         "--model", choices=sorted(MODELS), default=DEFAULT_MODEL,
         help=(
             f"TTS model alias (default: {DEFAULT_MODEL}). flash, flash31, pro, legacy-flash25 and "
-            "legacy-pro25 are deprecated; Google lists their models for shutdown on 2026-11-17."
+            "legacy-pro25 are deprecated; Google lists their models for shutdown on 2026-12-18."
         ),
     )
     parser.add_argument(
@@ -742,6 +742,11 @@ def main():
     parser.add_argument("--output", help="Output file path (default: auto-generated)")
     parser.add_argument("--json", action="store_true", help="Output structured JSON")
     parser.add_argument("--dry-run", action="store_true", help="Estimate cost without generating")
+    parser.add_argument(
+        "--allow-paid",
+        action="store_true",
+        help="Required for live billed Gemini TTS API calls (not needed with --dry-run).",
+    )
 
     args = parser.parse_args()
     if args.max_chunks < 1:
@@ -799,6 +804,18 @@ def main():
         }
         output_result(result, args.json)
         return 0
+
+    if not args.allow_paid:
+        result = {
+            "status": "error",
+            "error": (
+                "Refusing live billed Gemini TTS call without --allow-paid. "
+                "Run --dry-run --json first, get explicit user approval for the cost, "
+                "and re-run with --allow-paid."
+            ),
+        }
+        output_result(result, args.json)
+        return 1
 
     if chunk_count_planned > args.max_chunks:
         result = {

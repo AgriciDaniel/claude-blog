@@ -63,9 +63,8 @@ DIRECT_API_MODELS = {
         "Nano Banana (original) direct API ID, shutdown announced for 2027-03-15"
     ),
 }
-# scripts/generate_hero.py allowlists these; gemini-nano-banana-2.1 is newest on
-# Google's models page but is not in that allowlist yet.
-RECOMMENDED_DIRECT_MODEL = "gemini-3.1-flash-image"
+# Matches scripts/generate_hero.py DEFAULT_GEMINI_MODEL (verified 2026-11-27).
+RECOMMENDED_DIRECT_MODEL = "gemini-nano-banana-2.1"
 DEPRECATED_MODEL_REPLACEMENTS = {
     "gemini-2.5-flash-image-preview": (
         "shut down on 2026-01-15; use gemini-nano-banana-2.1"
@@ -85,12 +84,12 @@ DEPRECATED_MODEL_REPLACEMENTS = {
 }
 RECOMMENDATION = (
     f"Use the direct Gemini API path instead: scripts/generate_hero.py with "
-    f"{RECOMMENDED_DIRECT_MODEL} (default), gemini-3.1-flash-lite-image or "
-    f"gemini-3-pro-image (Google also lists the newer gemini-nano-banana-2.1). The pinned {PINNED_PACKAGE} can only call the preview "
+    f"{RECOMMENDED_DIRECT_MODEL} (default), gemini-3.1-flash-image, "
+    f"gemini-3.1-flash-lite-image or gemini-3-pro-image. The pinned {PINNED_PACKAGE} can only call the preview "
     f"models gemini-3.1-flash-image-preview and gemini-3-pro-image-preview, which "
     f"shut down on {PREVIEW_SHUTDOWN.isoformat()}, and no newer release exists "
     "(sources: https://ai.google.dev/gemini-api/docs/models and "
-    "https://ai.google.dev/gemini-api/docs/deprecations, checked 2026-10-12)."
+    "https://ai.google.dev/gemini-api/docs/deprecations, checked 2026-11-27)."
 )
 PLACEHOLDER_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 

@@ -157,6 +157,10 @@ function Get-CBSourcePlan($SourceRoot) {
     if (Test-Path -LiteralPath $ledger -PathType Leaf) {
         Add-CBPlanFile $plan $ledger 'skills/blog/data/google-updates.json'
     }
+    $langProfiles = Join-Path $root 'data/language-profiles.json'
+    if (Test-Path -LiteralPath $langProfiles -PathType Leaf) {
+        Add-CBPlanFile $plan $langProfiles 'skills/blog/data/language-profiles.json'
+    }
 
     foreach ($skill in @(Get-ChildItem -LiteralPath (Join-Path $root 'skills') -Directory -Force | Sort-Object Name)) {
         if ($skill.Name -eq 'blog') { continue }

@@ -202,3 +202,45 @@ Verify before execution:
 If a violation is detected during planning, the planner must adjust before
 execution. Run `/blog cannibalization` after execution as an independent
 audit pass.
+
+## `cluster-plan.json` schema
+
+```json
+{
+  "seed_keyword": "<seed>",
+  "generated_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "pillar": {
+    "id": "P",
+    "title": "Title of the pillar",
+    "primary_keyword": "broadest keyword",
+    "secondary_keywords": ["..."],
+    "search_volume_estimate": "high|medium|low",
+    "template": "pillar-page",
+    "word_count_target": 3000,
+    "cluster": "pillar"
+  },
+  "clusters": [
+    {
+      "name": "Cluster A: Theme",
+      "intent": "informational|commercial|transactional",
+      "color": "#2563eb",
+      "posts": [
+        {
+          "id": "A1",
+          "title": "Post title",
+          "primary_keyword": "long-tail keyword",
+          "secondary_keywords": ["..."],
+          "search_volume_estimate": "high|medium|low",
+          "template": "how-to-guide",
+          "word_count_target": 1500,
+          "links_to": ["P", "A2"],
+          "links_from": ["P", "A2"]
+        }
+      ]
+    }
+  ],
+  "total_posts": 9,
+  "total_interlinks": 23,
+  "estimated_total_words": 18000
+}
+```

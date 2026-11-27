@@ -8,7 +8,7 @@ ecosystem for blog content creation, optimization, and management.
 | Requirement | Version | Purpose |
 |-------------|---------|---------|
 | [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) | 2.1.69 or later; tested on 2.1.296 | Runtime for all `/blog` commands |
-| Python | 3.11+ | Quality scoring + 5-gate delivery contract runners (analyze_blog, blog_preflight, blog_render, generate_hero, lint_prose, ...) |
+| Python | 3.11.5+ | Quality scoring + 5-gate delivery contract runners (analyze_blog, blog_preflight, blog_render, generate_hero, lint_prose, ...) |
 | pip | Latest | Python dependency management |
 
 Claude Code must be installed and configured before installing `claude-blog`.
@@ -20,7 +20,7 @@ use to find their scripts and references, in 2.1.69
 checked 2026-10-12). 2.1.69 is therefore the oldest version this guide can
 justify; only 2.1.296 has been tested.
 
-Python 3.11+ is required for quality scoring and helper workflows including
+Python 3.11.5+ is required for quality scoring and helper workflows including
 `analyze_blog.py`, `blog_preflight.py`, `blog_render.py`, `generate_hero.py`,
 `lint_prose.py`, and related script checks. Commands that do not invoke those
 helpers may still run without Python, but production installs should include it.
@@ -55,14 +55,13 @@ uninstalling: it predates the ownership-aware installer, and its `uninstall.sh`
 recursively deletes whole `blog` and `blog-*` skill directories, including any
 files you added to them.
 
-`install.ps1` validates the variables that reach `git` before it clones:
-`CLAUDE_BLOG_REPO` must look like `owner/name`; `CLAUDE_BLOG_REF` must be a tag,
-branch or commit name that starts with a letter or digit and contains none of
-`..`, a trailing `/` or a trailing `.lock`; `CLAUDE_BLOG_URL` must not start with
-`-`, contain control characters, or use the `ext::` or `fd::` command
-transports. A value that fails stops the install with a message naming the
-variable. `install.sh` does not apply these checks yet, so set
-`CLAUDE_BLOG_REF` and `CLAUDE_BLOG_URL` only from values you typed yourself.
+Both `install.sh` and `install.ps1` validate the variables that reach `git`
+before cloning: `CLAUDE_BLOG_REPO` must look like `owner/name`;
+`CLAUDE_BLOG_REF` must be a tag, branch or commit name that starts with a
+letter or digit and contains none of `..`, a trailing `/` or a trailing
+`.lock`; `CLAUDE_BLOG_URL` must not start with `-`, contain control characters,
+or use the `ext::` or `fd::` command transports. A value that fails stops the
+install with a message naming the variable.
 
 > Downloading either script before running it lets you inspect the exact bytes
 > first and avoids direct download-to-execution pipelines. It also removes the
@@ -99,7 +98,10 @@ python3 -m venv ~/.claude-blog-venv
 ~/.claude-blog-venv/bin/python -m pip install -r requirements.txt
 ```
 
-Set `CLAUDE_BLOG_SKIP_PIP=1` (Unix and Windows) to skip the step entirely. Python 3.11+ is
+Set `CLAUDE_BLOG_SKIP_PIP=1` (Unix and Windows) to skip the step entirely. Pass
+`--with-presentation` to `install.sh` (or `-WithPresentation` to `install.ps1`)
+to opt in to installing the `presentation` extra and Patchright Chromium for
+Gate 3 HTML/PDF rendering and visual verification. Python 3.11.5+ is
 required; the stock macOS `/usr/bin/python3` is too old, so install a current
 Python first (for example `brew install python@3.12`) and open a new terminal.
 
@@ -130,6 +132,24 @@ uv lock
 |---------|---------|---------|
 | textstat | >=0.7.3,<1.0.0 | Readability scoring (Flesch, Gunning Fog, SMOG) |
 | beautifulsoup4 | >=4.12.0,<5.0.0 | HTML and schema parsing |
+
+**Presentation and Gate 3 delivery dependencies** (required by `blog_render.py`
+and `blog_preflight.py --strict` Gate 3 visual verification; not installed by
+default to avoid downloading a ~200 MB browser during basic setup):
+
+```bash
+# From a git checkout:
+pip install -e ".[presentation]"
+python3 -m patchright install chromium
+
+# Or for marketplace plugin installs without a local git checkout:
+pip install markdown Pillow patchright weasyprint
+python3 -m patchright install chromium
+```
+
+Note: `blog-notebooklm` uses `patchright install chrome` (real Chrome) via its
+own setup script, whereas Gate 3 visual verification uses `patchright install
+chromium`. Installing one does not satisfy the other.
 
 **Optional dependencies** (the `advanced` extra; unlock advanced features in `analyze_blog.py`):
 
@@ -261,47 +281,28 @@ done
 
 ## Optional: AI Image Generation
 
-`claude-blog` can generate custom blog images via Gemini AI (hero images, inline
-illustrations, social cards). This requires the nanobanana-mcp server and a free
-Google AI API key.
+`claude-blog` can generate custom blog images via the direct Gemini API
+(`scripts/generate_hero.py`, default model `gemini-nano-banana-2.1`) using a
+billed Google AI Studio API key and explicit `--allow-paid` consent.
 
-### Setup
+### Setup (Direct Gemini API)
 
 ```bash
-# Get your free API key at: https://aistudio.google.com/apikey
-# Prefer --key-file (or the interactive prompt) over --key, which leaves the key in shell history
-python3 skills/blog-image/scripts/setup_image_mcp.py --key-file /path/to/key.txt
-
-# Verify setup
-python3 skills/blog-image/scripts/validate_image_setup.py
+# Create an API key at: https://aistudio.google.com/apikey (Gemini image generation is billed per image)
+export GOOGLE_AI_API_KEY="your-key-from-aistudio"
 ```
 
-### Requirements
+### Legacy MCP Caveat
 
-| Requirement | Version | Purpose |
-|-------------|---------|---------|
-| Node.js | 18+ | Runs `npx @ycse/nanobanana-mcp` |
-| Google AI API key | Free tier | Image generation via Gemini |
+The older pinned `@ycse/nanobanana-mcp@1.1.1` MCP package only accepts Gemini
+preview image model IDs (`gemini-3.1-flash-image-preview` and
+`gemini-3-pro-image-preview`) that Google shut down on 2026-06-25, so the MCP
+route is expected to fail. Use the direct API path (`scripts/generate_hero.py
+--allow-paid`) instead.
 
-Without this setup, all `/blog` commands work normally using stock photos from
-Pixabay/Unsplash/Pexels. AI image generation is an optional enhancement.
-
----
-
-## Optional: Blog Studio
-
-Blog Studio adds a live status band, a pipeline and five-gate panel, a history
-of past posts and a Run checks control. It is a separate plugin in the same
-marketplace, served from the `blog-studio` branch of this repository
-(https://github.com/AgriciDaniel/claude-blog/tree/blog-studio/plugins/blog-studio) and pinned to a commit:
-
-```
-/plugin marketplace add AgriciDaniel/claude-blog
-/plugin install blog-studio@agricidaniel-blog
-```
-
-Studio 0.3.0 needs claude-blog 2.3.2 or later, because its Run checks passes
-`blog_preflight.py --manual-check`.
+Without paid AI image generation, `/blog write` and `/blog rewrite` work
+normally using free stock photos (Openverse / Pixabay / Unsplash / Pexels) or
+generated SVG/editorial fallback heroes. AI image generation is optional.
 
 ---
 
@@ -465,7 +466,7 @@ Restart Claude Code after uninstalling to complete removal.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `/blog` command not found | Claude Code not restarted | Close and reopen Claude Code |
-| `python3: command not found` | Python not installed or not in PATH | Install Python 3.11+ via your package manager |
+| `python3: command not found` | Python not installed or not in PATH | Install Python 3.11.5+ via your package manager |
 | `pip install` fails | Missing pip or wrong Python version | Run `python3 -m ensurepip --upgrade` |
 | Permission denied on `install.sh` | Script not executable | Run `chmod +x install.sh` |
 | Files not in `~/.claude/` | Wrong install location | Verify `$HOME` points to your home directory |

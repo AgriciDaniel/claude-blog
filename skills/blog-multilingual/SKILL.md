@@ -8,14 +8,14 @@ description: >
   blog-translate, blog-localize, and (optionally) seo-hreflang.
   Use when user says "multilingual blog", "blog multilingual", "write in
   multiple languages", "international blog", "mehrsprachiger Blog", "blog
-  multilingue", "blog multilingue", "create blog in German and French".
+  multilingue", "create blog in German and French".
 user-invocable: true
 argument-hint: "<topic> --languages <comma-separated-codes>"
 license: MIT
 compatibility: Requires claude-blog (blog-write). Optional integration with claude-seo (seo-hreflang) for richer hreflang validation.
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
   category: blog
 ---
 
@@ -151,7 +151,8 @@ post:
 - Mode: orchestrated. Put the literal line `Mode: orchestrated` at the top of
   the invocation. In orchestrated mode `blog-localize` skips its own delivery
   contract; this orchestrator runs it once in Phase 6.
-- Run in parallel.
+- Invoke one language at a time from this orchestrator (matching Phase 3) so
+  file backups and path checks never race across locales.
 
 Apply the localized output only after resolving the generated path inside
 `multilingual/`, rejecting symlinks, and creating a backup when overwriting.

@@ -212,7 +212,10 @@ def _read_safely(path: Path) -> str:
         raise OSError(f"refusing to read symlink: {path}")
     if not path.is_file():
         raise OSError(f"not a regular file: {path}")
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(
+        path,
+        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
+    )
     try:
         fh = os.fdopen(fd, "r", encoding="utf-8")
     except Exception:

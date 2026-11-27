@@ -63,7 +63,7 @@ Write a post from one line, through research, review and all five gates:
 
 <img src="assets/readme/install.svg" width="1200" height="420" alt="Install claude-blog in Claude Code with two commands: add the marketplace and install the plugin. The newsstand opens, a claude-blog issue drops into the press, the inventory fills with 32 skills, 5 agents take the shelf, and /blog write starts level 1: research for your first blog post." />
 
-You need [Claude Code](https://claude.com/product/claude-code) and Python 3.11 or newer. Run these two commands inside Claude Code, then restart it:
+You need [Claude Code](https://claude.com/product/claude-code) and Python 3.11.5 or newer. Run these two commands inside Claude Code, then restart it:
 
 ```bash
 /plugin marketplace add AgriciDaniel/claude-blog
@@ -91,7 +91,7 @@ Download and run on Unix and macOS, with the digest check:
 
 ```bash
 curl -fsSL -o install.sh https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.sh
-echo "fea1faa0bbdea3f1b577bd84cc685a2f7c4f75da248b7a116b39969b2817f6e3  install.sh" | sha256sum -c
+echo "293a10b6ac0b26d95d5cae04e4bcc0c5b40eff6de05a0c93efd9977aea283478  install.sh" | sha256sum -c
 CLAUDE_BLOG_REF=<commit-sha-or-release-tag> bash install.sh
 ```
 
@@ -103,7 +103,7 @@ irm https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.ps1 
 pwsh -File ./install.ps1
 ```
 
-Integrity is only as pinned as `CLAUDE_BLOG_REF`. Each digest is the SHA-256 of that one file with CRLF line endings normalized to LF, the form `raw.githubusercontent.com` serves (`install.sh`: the digest above; `install.ps1`: `55c40999f3d9c2261917f5160c8e880c23debc2941b1c13df4a6fc2379de180e`). The digests do not cover the code that does the work: the wrapper clones the repository at `CLAUDE_BLOG_REF` and hands over to that revision's own installer. A branch such as `main` moves, a tag can be re-pointed by whoever controls the repository, and a full commit SHA cannot. Pin a commit SHA you reviewed.
+Integrity is only as pinned as `CLAUDE_BLOG_REF`. Each digest is the SHA-256 of that one file with CRLF line endings normalized to LF, the form `raw.githubusercontent.com` serves (`install.sh`: the digest above; `install.ps1`: `c7eaa6002dd9f6108ba50f95d914af7f473fce4975a086b6f8dd215a4d4cf4fe`). The digests do not cover the code that does the work: the wrapper clones the repository at `CLAUDE_BLOG_REF` and hands over to that revision's own installer. A branch such as `main` moves, a tag can be re-pointed by whoever controls the repository, and a full commit SHA cannot. Pin a commit SHA you reviewed.
 
 Do not install or uninstall from the `v2.2.0` tag: its `uninstall.sh` deletes whole `blog` and `blog-*` skill folders, including files you added. The safe installer starts at `v2.3.0`. It never uses `sudo`, backs up any file it replaces to `~/.claude/claude-blog-backups/<timestamp>/`, and stops with recovery steps if it finds a managed file you edited.
 
@@ -350,12 +350,10 @@ Claude Blog runs inside Claude Code, so your drafts are sent to Claude, the same
 </details>
 
 <details>
-<summary><b>Good to know: requirements, Blog Studio and a known warning</b></summary>
+<summary><b>Good to know: requirements and a known warning</b></summary>
 <br />
 
-**Requirements.** Claude Code and Python 3.11 or newer. PDF rendering and screenshots need the `presentation` extra in `pyproject.toml`.
-
-**Blog Studio.** An optional companion plugin in the same marketplace: a live status band, a pipeline and five-gate panel, a history of past posts and a **Run checks** button. Install it with `/plugin install blog-studio@agricidaniel-blog`. It lives on the [`blog-studio` branch](https://github.com/AgriciDaniel/claude-blog/tree/blog-studio/plugins/blog-studio), needs claude-blog 2.3.2 or later, and the standalone installers never enable it.
+**Requirements.** Claude Code and Python 3.11.5 or newer. PDF rendering and screenshots need the `presentation` extra in `pyproject.toml`.
 
 **Known warning.** `claude plugin validate` on Claude Code 2.1.292 and later reports the name `claude-blog` as reserved. The plugin still installs and loads, and CI tolerates exactly that one finding. See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md#plugin-validate-reports-claude-blog-as-reserved).
 
@@ -363,7 +361,7 @@ Claude Blog runs inside Claude Code, so your drafts are sent to Claude, the same
 
 ## What's new
 
-**v2.3.2** makes Blog Studio work with the real engine, makes paid image calls opt-in in code and tightens the review gate. **v2.3.1** added Blog Studio as an optional second plugin, and **v2.3.0** brought the safe standalone installer, which backs up what it replaces and never deletes your own files. Full notes in the [changelog](CHANGELOG.md).
+**v2.4.0** trims every skill under 19,000 characters, enforces structured Gate 4 `review-verdict:v1` verdicts and `--allow-paid` on paid TTS and NLP APIs, adds data-driven multilingual scoring (`en`, `id`, `tr`, `fr`, `es`, `pt`, `ru`, `uk`; #108, #89) and calibrated analyzer checks, upgrades `requires-python` to `>=3.11.5` and `soupsieve` (#109) plus `oauthlib`/`opentelemetry-api`, fixes Windows binary I/O (#105), adds Google November 2026 currentness and content-update lifecycle rules (#88), adds opt-in `--with-presentation` installer support, and removes the discontinued `blog-studio` marketplace entry (#110) so the repo ships cleanly as a single plugin. **v2.3.2** made paid image calls opt-in in code; **v2.3.0** brought the safe standalone installer. Full notes in the [changelog](CHANGELOG.md).
 
 ## More from the same family
 

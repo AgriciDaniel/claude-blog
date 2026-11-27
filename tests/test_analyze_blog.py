@@ -578,7 +578,7 @@ class TestAnalyzeTransitionWords:
 class TestAnalyzeFile:
     def test_analyzes_real_file(self, tmp_path, sample_blog_post):
         post_file = tmp_path / "test-post.md"
-        post_file.write_text(sample_blog_post)
+        post_file.write_text(sample_blog_post, encoding="utf-8")
         result = analyze_blog.analyze_file(str(post_file))
         assert "score" in result
         assert "headings" in result

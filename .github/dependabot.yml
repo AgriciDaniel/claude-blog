@@ -2,7 +2,7 @@ version: 2
 # Dependency update policy
 #
 # * Installs use the hash-locked requirements.lock files, which are compiled
-#   with `uv pip compile --universal --generate-hashes --python-version 3.11`
+#   with `uv pip compile --universal --generate-hashes --python-version 3.11.5`
 #   (the exact command is the header of each lock). Dependabot cannot recompile
 #   a hash lock, so a pip PR bumps the declared ranges only. tests/
 #   test_dependency_coherence.py then fails until a maintainer runs the

@@ -20,18 +20,18 @@
 ## Why Schema Matters
 
 Article schema with author Person, publisher Organization, and BreadcrumbList
-is the priority schema family for blog content in 2026. FAQ and HowTo rich
-results are no longer broadly available for general blog content, so standard
-article entities remain the practical baseline. Structured data does not earn
-Google generative-AI visibility by itself and no special AI schema is required.
-Google can process JavaScript-generated JSON-LD when it is available in the
-rendered DOM. Source or server-rendered markup remains more portable for
-non-Google crawlers.
+is the priority schema family for blog content in 2026. Google fully retired
+FAQ rich results for all sites on 2026-05-07 (and HowTo rich results in 2023),
+so standard article entities remain the practical baseline. Structured data
+does not earn Google generative-AI visibility by itself and no special AI
+schema is required. Google can process JavaScript-generated JSON-LD when it is
+available in the rendered DOM. Source or server-rendered markup remains more
+portable for non-Google crawlers.
 
 Still rich-result-eligible for eligible blog content in 2026: Article,
 BreadcrumbList, Video, Product, Review, and Event. FAQPage and HowTo remain
-valid schema.org types, but general blogs should not expect FAQ or HowTo visual
-rich results.
+valid schema.org types, but no site receives Google FAQ or HowTo visual rich
+results.
 
 ---
 
@@ -112,15 +112,15 @@ Used for author attribution in BlogPosting and on dedicated author pages.
 
 ### Full Property Reference
 
-| Property | Required | Type | Description |
-|----------|----------|------|-------------|
-| `@type` | Yes | String | Always `"Person"` |
-| `@id` | Yes | URI | Stable: `{siteUrl}/author/{slug}#person` |
-| `name` | Yes | String | Full name |
-| `jobTitle` | Yes | String | Current professional title |
-| `url` | Yes | URL | Author page URL |
-| `image` | Yes | URL | Professional headshot |
-| `sameAs` | Yes | Array | Social profile URLs (LinkedIn, Twitter, GitHub, personal site) |
+| Property | Status | Type | Description |
+|----------|--------|------|-------------|
+| `@type` | JSON-LD required | String | Always `"Person"` |
+| `@id` | House convention | URI | Stable: `{siteUrl}/author/{slug}#person` |
+| `name` | Google recommended | String | Full name |
+| `jobTitle` | House convention | String | Current professional title |
+| `url` | Google recommended | URL | Author page URL |
+| `image` | House convention | URL | Professional headshot |
+| `sameAs` | Google recommended | Array | Social profile URLs (LinkedIn, Twitter, GitHub, personal site) |
 | `worksFor` | Recommended | Organization | Current employer |
 | `alumniOf` | Optional | CollegeOrUniversity | Educational background |
 | `description` | Recommended | String | Brief professional bio |
@@ -164,13 +164,13 @@ Represents the publishing entity. Referenced by every BlogPosting via the
 
 ### Full Property Reference
 
-| Property | Required | Type | Description |
-|----------|----------|------|-------------|
-| `@type` | Yes | String | `"Organization"` or `"LocalBusiness"` |
-| `@id` | Yes | URI | Stable: `{siteUrl}#organization` |
-| `name` | Yes | String | Company/brand name |
-| `url` | Yes | URL | Homepage URL |
-| `logo` | Yes | ImageObject | Company logo (min 112x112px) |
+| Property | Status | Type | Description |
+|----------|--------|------|-------------|
+| `@type` | JSON-LD required | String | `"Organization"` or `"LocalBusiness"` |
+| `@id` | House convention | URI | Stable: `{siteUrl}#organization` |
+| `name` | Google recommended | String | Company/brand name |
+| `url` | Google recommended | URL | Homepage URL |
+| `logo` | Google recommended | ImageObject | Crawl-accessible company logo URL (no invented dimension floor) |
 | `sameAs` | Recommended | Array | Social media profile URLs |
 | `contactPoint` | Recommended | ContactPoint | Support/contact info |
 | `description` | Optional | String | Brief company description |
@@ -372,18 +372,19 @@ or AI-citation bonus.
 
 ### Properties
 
-| Property | Required | Type | Description |
-|----------|----------|------|-------------|
-| `@type` | Yes | String | `"VideoObject"` |
-| `@id` | Yes | URI | `{siteUrl}/blog/{slug}#video-{index}` |
-| `name` | Yes | String | Video title |
-| `description` | Yes | String | First 200 chars of video description |
-| `thumbnailUrl` | Yes | URL | `https://img.youtube.com/vi/{id}/hqdefault.jpg` |
-| `uploadDate` | Yes | ISO 8601 | Video publish date |
-| `contentUrl` | Yes | URL | `https://www.youtube.com/watch?v={id}` |
-| `embedUrl` | Yes | URL | `https://www.youtube.com/embed/{id}` |
-| `duration` | Recommended | ISO 8601 | Duration (e.g., `PT10M30S`) |
-| `interactionStatistic` | Recommended | InteractionCounter | View count |
+| Property | Status | Type | Description |
+|----------|--------|------|-------------|
+| `@type` | JSON-LD required | String | `"VideoObject"` |
+| `@id` | House convention | URI | `{siteUrl}/blog/{slug}#video-{index}` |
+| `name` | Google required | String | Video title |
+| `thumbnailUrl` | Google required | URL | `https://img.youtube.com/vi/{id}/hqdefault.jpg` |
+| `uploadDate` | Google required | ISO 8601 | Video publish date (with timezone when known) |
+| `description` | Google recommended | String | First 200 chars of video description |
+| `contentUrl` | Google recommended | URL | `https://www.youtube.com/watch?v={id}` |
+| `embedUrl` | Google recommended | URL | `https://www.youtube.com/embed/{id}` |
+| `duration` | Google recommended | ISO 8601 | Duration (e.g., `PT10M30S`) |
+| `creator` | Google recommended (2026-09-24) | Person or Organization | Video creator when known |
+| `interactionStatistic` | Optional (omit static counts unless synced) | InteractionCounter | Supported `interactionType` values (2026-09-24): `WatchAction`, `LikeAction`, `CommentAction`, `ShareAction` |
 | `publisher` | Optional | Organization | Channel name and URL |
 
 ### Complete VideoObject Example
@@ -679,32 +680,11 @@ multiple schema types.
           "item": "https://example.com/blog/technical-seo-guide"
         }
       ]
-    },
-    {
-      "@type": "FAQPage",
-      "@id": "https://example.com/blog/technical-seo-guide#faq",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "How does technical SEO affect AI visibility?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Technical SEO helps crawlers access and understand a page. Render the primary content reliably, keep important metadata crawlable, and validate structured data against the visible page."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What schema types should every blog post have?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Use Article or BlogPosting with accurate author, publisher, date, image, and canonical-page information when those properties apply. Add other types only when visible content and the intended search feature support them."
-          }
-        }
-      ]
     }
   ]
 }
 ```
+<!-- FAQPage is omitted from the default @graph example because Google retired FAQ rich results for all sites on 2026-05-07. -->
 
 ---
 
@@ -716,7 +696,7 @@ multiple schema types.
 | Valid JSON syntax | Passes JSON.parse() | Syntax errors |
 | @context is `https://schema.org` | Exact match | Missing or HTTP |
 | @id uses stable fragment pattern | Consistent across builds | Random or missing |
-| dateModified matches actual update | Within 24 hours of last edit | Stale or fabricated |
+| dateModified matches actual update | Updated only after substantive content changes, matching visible date | Bumped on cosmetic edits, stale, or fabricated |
 | Author @id matches author page | Same URI used everywhere | Inconsistent references |
 | Image URLs are absolute | Start with `https://` | Relative paths |
 | Eligibility checked for optional types | Type is valid for the visible content and target surface | Ineligible rich-result markup used as a default |

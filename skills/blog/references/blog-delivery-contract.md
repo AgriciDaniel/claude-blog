@@ -31,7 +31,7 @@ All gates run sequentially inside step 6 of the canonical delivery sequence belo
 
 This is the one authoritative order for `/blog write`, `/blog rewrite`,
 translations and localizations. `blog-write`, `blog-rewrite`, the `blog`
-orchestrator and `blog-write/references/delivery.md` carry short versions that
+orchestrator and `skills/blog-write/references/delivery.md` carry short versions that
 link here. If any of them disagrees with this section, this section wins.
 
 Draft folder `D`, slug `S`. Helpers always run from the trusted absolute scripts
@@ -344,18 +344,16 @@ equals the sum of the five category scores; Gate 4 rejects a card whose numbers
 disagree. See the draft-stage rule in `quality-scoring.md` for items a draft
 cannot evidence.
 
-## Optional status companion
+## Read-only preflight status inspection
 
-Blog Studio (an optional plugin on the `blog-studio` branch of this repository,
-installed as `blog-studio@agricidaniel-blog`; it needs claude-blog 2.3.2 or
-later) reads the additive `evidence` object in `preflight-report.json`
-(`schema_version`, `run_id`, `contract_version`, `engine`, `started_at`,
-`finished_at`, `requested_gates`, `completed_gates`, `inputs`, `inputs_unchanged`,
-`outputs`). The `scripts/blog_studio_status.py` inspector checks run scope and
-local fingerprints without executing gates. Missing, legacy, partial or stale
+`scripts/blog_studio_status.py` reads the additive `evidence` object in
+`preflight-report.json` (`schema_version`, `run_id`, `contract_version`,
+`engine`, `started_at`, `finished_at`, `requested_gates`, `completed_gates`,
+`inputs`, `inputs_unchanged`, `outputs`) and checks run scope and local
+fingerprints without executing gates. Missing, legacy, partial or stale
 evidence cannot establish full preflight success. Fingerprints describe
 freshness, not authenticated approval. The five gates and the reviewer remain
 the delivery authority. Manual checks run the gates with
-`blog_preflight.py --manual-check` (Blog Studio's Run checks uses it): they do
-not reset nonces and never touch the repair counter. Run `blog_preflight.py --project-root <dir>` to anchor a run inside
-a project; stdout modes, other flags and exit codes are unchanged.
+`blog_preflight.py --manual-check`: they do not reset nonces and never touch
+the repair counter. Run `blog_preflight.py --project-root <dir>` to anchor a
+run inside a project; stdout modes, other flags and exit codes are unchanged.

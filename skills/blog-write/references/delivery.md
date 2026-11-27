@@ -136,5 +136,5 @@ MDX format:
 </figure>
 ```
 
-Give each chart a unique id (see `blog-chart/references/chart-input-schema.md`) so
+Give each chart a unique id (see `skills/blog-chart/references/chart-input-schema.md`) so
 the `aria-labelledby` ids on a page never collide.

@@ -86,11 +86,11 @@ def test_gate_4_passes_when_nonce_matches(tmp_path, preflight_module):
 
 def test_gate_4_fails_when_nonce_file_present_but_review_lacks_nonce(tmp_path, preflight_module):
     nonce = "b" * 32
-    review = _passing_review(nonce).replace(f"Nonce: {nonce}\n", "")
+    review = _passing_review(nonce, include_nonce=False)
     draft = _make_draft(tmp_path, review_text=review)
     _write_state(preflight_module, draft, nonce)
     result = preflight_module.gate_4_content_review(draft)
-    assert result["passed"] is False, "Gate should fail when nonce file exists but review lacks Nonce: line"
+    assert result["passed"] is False, "Gate should fail when nonce file exists but review lacks nonce"
     assert any("nonce" in v.lower() for v in result.get("violations", []))
 
 
@@ -114,12 +114,10 @@ def test_gate_4_fails_when_external_state_absent(tmp_path, preflight_module):
 
 
 def test_gate_4_nonce_must_be_exact_match_no_suffix_attack(tmp_path, preflight_module):
-    """Nonce match must be word-bounded; substring match shouldn't fool the gate."""
+    """Nonce match must be exact 32-hex; suffix attack must be refused."""
     nonce = "e" * 32
-    # Attacker emits a different 32-char string that contains the real nonce as
-    # a prefix or suffix in raw text.
     leaked = nonce + "f" * 4  # 36 chars, starts with the real nonce
-    review = _passing_review(nonce).replace(f"Nonce: {nonce}", f"Nonce: {leaked}")
+    review = _passing_review(leaked)
     draft = _make_draft(tmp_path, review_text=review)
     _write_state(preflight_module, draft, nonce)
     result = preflight_module.gate_4_content_review(draft)
@@ -128,12 +126,12 @@ def test_gate_4_nonce_must_be_exact_match_no_suffix_attack(tmp_path, preflight_m
 
 def test_gate_4_rejects_score_above_100(tmp_path, preflight_module):
     nonce = "1" * 32
-    review = _passing_review(nonce).replace("92/100", "999/100")
+    review = _passing_review(nonce, overall_score=999)
     draft = _make_draft(tmp_path, review_text=review)
     _write_state(preflight_module, draft, nonce)
     result = preflight_module.gate_4_content_review(draft)
     assert result["passed"] is False
-    assert any("outside 0..100" in v for v in result.get("violations", []))
+    assert any("0..100" in v for v in result.get("violations", []))
 
 
 def test_gate_4_style_diagnostics_do_not_block(tmp_path, preflight_module):
@@ -170,19 +168,31 @@ def test_init_review_nonce_cli_flag(tmp_path):
     assert re.fullmatch(r"[0-9a-f]{32}", value)
 
 
-def _passing_review(nonce: str) -> str:
+def _passing_review(nonce: str, *, include_nonce: bool = True, overall_score: int = 92) -> str:
+    payload: dict = {
+        "schema_version": 1,
+        "blocking": False,
+        "reason": f"cleared all gates; {overall_score}/100 overall, no P0",
+        "overall_score": overall_score,
+        "categories": {
+            "Content Quality": 28,
+            "SEO Optimization": 23,
+            "E-E-A-T Signals": 14,
+            "Technical Elements": 14,
+            "AI Citation Readiness": 13,
+        },
+        "p0_open": [],
+    }
+    if include_nonce:
+        payload["nonce"] = nonce
+    nonce_line = f"Nonce: {nonce}\n" if include_nonce else ""
     return (
         "## Quality Review: Fixture\n"
-        "### Overall Score: 92/100 - Exceptional\n"
-        "| Category | Score | Max |\n"
-        "| Content Quality | 28 | 30 |\n"
-        "| SEO Optimization | 23 | 25 |\n"
-        "| E-E-A-T Signals | 14 | 15 |\n"
-        "| Technical Elements | 14 | 15 |\n"
-        "| AI Citation Readiness | 13 | 15 |\n"
+        f"### Overall Score: {overall_score}/100 - Exceptional\n"
         "### Editorial Style Diagnostics\n"
         "These observations are advisory and do not infer authorship.\n"
         "zero P0 issues found\n"
-        f"Nonce: {nonce}\n"
-        "BLOCKING: false (cleared all gates; 92/100 overall, no P0)\n"
+        f"{nonce_line}"
+        f"BLOCKING: false (cleared all gates; {overall_score}/100 overall, no P0)\n"
+        f"<!-- review-verdict:v1\n{json.dumps(payload, indent=2)}\n-->\n"
     )

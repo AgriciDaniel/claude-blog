@@ -157,8 +157,10 @@ def validate_bundle(root: Path) -> list[str]:
             if not agent:
                 if len(text.splitlines()) > 500:
                     errors.append(f"{label}: exceeds project 500-line cap")
-                if len(text.split()) > 5000:
-                    errors.append(f"{label}: exceeds project approximate 5000-token (whitespace word) cap")
+                if len(text) > 19000:
+                    errors.append(
+                        f"{label}: exceeds project 19000-character (~5000-token) cap ({len(text)} chars)"
+                    )
     return errors
 
 

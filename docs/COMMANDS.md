@@ -623,7 +623,7 @@ changes and focuses on updating data and signals.
 
 1. Updates statistics to latest available data (2025-2026)
 2. Adds new developments since last update
-3. Refreshes images if older than 1 year
+3. Refreshes images only when screenshots, UI, data, or visual accuracy are outdated
 4. Updates `lastUpdated` only after substantive content changes
 5. Preserves existing structure (minimal rewrites)
 6. Makes only the changes needed for factual accuracy and reader value; no percentage-change target
@@ -637,7 +637,7 @@ changes and focuses on updating data and signals.
 
 ## /blog image
 
-**Purpose**: AI image generation and editing via the nanobanana-mcp server (Gemini).
+**Purpose**: AI image generation and editing via the direct Gemini API (`scripts/generate_hero.py --allow-paid`, default `gemini-nano-banana-2.1`; legacy `nanobanana-mcp` preview models shut down on 2026-06-25).
 
 ```
 /blog image generate <description>

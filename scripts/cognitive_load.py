@@ -413,7 +413,7 @@ def _read_safely(path: Path, max_bytes: int, label: str) -> str:
     for overall path safety. Returns decoded UTF-8 string.
     Raises ValueError or FileNotFoundError on failure.
     """
-    flags = os.O_RDONLY
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     else:

@@ -126,7 +126,7 @@ def test_audio_uses_current_tts_ids_and_correct_language_claims() -> None:
     assert "--model flash38" in text
     assert "--model flash \\" not in text and "--model pro \\" not in text
     assert "gemini-3.8-flash-tts" in text and "gemini-3.8-flash-lite-tts" in text
-    assert "2026-11-17" in text
+    assert "2026-12-18" in text
     assert "GEMINI_API_KEY" in text and "GOOGLE_AI_API_KEY" in text
     assert "setup_environment.py" in text
     assert "--max-chunks" in text and "default 12" in flat

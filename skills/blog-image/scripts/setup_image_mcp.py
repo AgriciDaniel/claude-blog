@@ -195,8 +195,9 @@ def _verify_not_symlink(path: Path) -> None:
         raise ValueError(f"Refusing to write through symlink: {path}")
 
     nofollow = getattr(os, "O_NOFOLLOW", 0)
+    binary = getattr(os, "O_BINARY", 0)
     try:
-        fd = os.open(path, os.O_RDONLY | nofollow)
+        fd = os.open(path, os.O_RDONLY | nofollow | binary)
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             raise ValueError(f"Refusing to write through symlink: {path}") from exc
@@ -207,7 +208,13 @@ def _verify_not_symlink(path: Path) -> None:
 
 def _open_temp_no_follow(path: Path) -> tuple[int, Path]:
     """Create a same-directory temp file without following symlinks."""
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
     for _ in range(100):
         candidate = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
         try:

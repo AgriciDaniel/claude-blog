@@ -132,38 +132,36 @@ def _read_text_no_follow(path: Path) -> str:
     """Read text without following a symlink at the final path."""
     if path.is_symlink():
         raise ValueError(f"refusing to read symlink: {path}")
-    flags = os.O_RDONLY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     fd = os.open(path, flags)
     try:
         with os.fdopen(fd, "r", encoding="utf-8") as f:
+            fd = -1
             return f.read()
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        raise
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def _read_bytes_no_follow(path: Path) -> bytes:
     """Read bytes without following a symlink at the final path."""
     if path.is_symlink():
         raise ValueError(f"refusing to read symlink: {path}")
-    flags = os.O_RDONLY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     fd = os.open(path, flags)
     try:
         with os.fdopen(fd, "rb") as f:
+            fd = -1
             return f.read()
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        raise
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def _atomic_write_json(
@@ -376,7 +374,12 @@ def _iteration_lock(draft: Path):
         os.chmod(path.parent, 0o700)
     except OSError:
         pass
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    fd = os.open(
+        path,
+        os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
+        0o600,
+    )
+    win_locked = False
     try:
         try:
             import fcntl
@@ -384,14 +387,36 @@ def _iteration_lock(draft: Path):
             fcntl = None
         if fcntl is not None:
             fcntl.flock(fd, fcntl.LOCK_EX)
-        else:  # pragma: no cover - Windows best effort
-            try:
-                import msvcrt
-                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-            except (ImportError, OSError):
-                pass
+        else:  # pragma: no cover - Windows
+            import errno as _errno
+            import msvcrt
+            import time as _time
+
+            deadline = _time.monotonic() + 30.0
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    win_locked = True
+                    break
+                except OSError as exc:
+                    if exc.errno not in (_errno.EACCES, _errno.EDEADLK):
+                        raise
+                    if _time.monotonic() >= deadline:
+                        raise TimeoutError(
+                            f"timed out waiting for iteration lock: {path}"
+                        )
+                    _time.sleep(0.05)
         yield
     finally:
+        if win_locked:  # pragma: no cover - Windows
+            try:
+                import msvcrt
+
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
         os.close(fd)
 
 
@@ -1488,7 +1513,9 @@ def gate_3_visual_verification(draft_dir: Path, slug: str | None = None) -> dict
             3, "Visual Verification", False,
             [
                 "neither patchright nor playwright is installed; visual verification "
-                "is required. Run the documented environment setup before delivery"
+                "is required. Install with: pip install patchright markdown && "
+                "python3 -m patchright install chromium (or pip install -e '.[presentation]' "
+                "from a repo checkout) before delivery"
             ],
         )
 
@@ -3047,51 +3074,269 @@ REVIEW_CATEGORY_MAX = {
 }
 
 
-def _category_score_violations(text: str, overall: int) -> list[str]:
-    """Check reviewer category scores against the rubric and the overall score.
+REVIEW_VERDICT_MARKER_RE = re.compile(r"<!--\s*review-verdict\b", re.IGNORECASE)
+REVIEW_VERDICT_BLOCK_RE = re.compile(
+    r"<!--\s*review-verdict:v1\s*(\{.*?\})\s*-->",
+    re.DOTALL,
+)
+REVIEW_VERDICT_REQUIRED_KEYS = frozenset({
+    "schema_version",
+    "nonce",
+    "blocking",
+    "reason",
+    "overall_score",
+    "categories",
+    "p0_open",
+})
+REVIEW_VERDICT_OPTIONAL_KEYS = frozenset({
+    "baseline_overall_score",
+    "p0_resolved",
+})
+REVIEW_VERDICT_ALLOWED_KEYS = REVIEW_VERDICT_REQUIRED_KEYS | REVIEW_VERDICT_OPTIONAL_KEYS
+_CRITICAL_HEADING_RE = re.compile(r"^#{1,6}\s+Critical\b", re.IGNORECASE)
+_ANY_HEADING_RE = re.compile(r"^#{1,6}\s+")
+_BENIGN_CRITICAL_ITEM_RE = re.compile(
+    r"^(?:none|n/a|no\s+critical(?:\s+issues?)?(?:\s+(?:found|remain|remaining))?|zero\s+critical(?:\s+issues?)?)[.!]*$",
+    re.IGNORECASE,
+)
+_OPEN_P0_LINE_RE = re.compile(
+    r"^(?:(?:[-*+]|\d+\.)\s*)?(?:\*{1,2})?(?:\[P0\]|P0(?:\*{1,2})?\s*:)",
+    re.IGNORECASE,
+)
+_CRITICAL_FOOTER_BREAK_RE = re.compile(
+    r"^(?:---|Nonce:|BLOCKING:|zero\s+P0|no\s+P0\b)",
+    re.IGNORECASE,
+)
 
-    Reads `Category: N/MAX` and `| Category | N | MAX |` forms. All five
-    categories are required (the delivery contract and quality-scoring.md),
-    each score must fit its rubric maximum, and the overall must equal the sum
-    of the five category scores.
-    """
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _outer_prose_contradictions(outer_text: str) -> list[str]:
+    """Verify prose outside review-verdict:v1 does not hide unresolved Critical/P0 items."""
     violations: list[str] = []
-    found: dict[str, float] = {}
-    for name, maximum in REVIEW_CATEGORY_MAX.items():
-        number = r"(\d{1,3}(?:\.\d+)?)(?![\d.])"
-        pattern = re.compile(
-            re.escape(name) + r"(?:[ \t]*\([ \t]*\d+[ \t]*(?:pts?|points?)[ \t]*\))?[ \t]*[:|][ \t]*" + number
-            + r"(?:[ \t]*[/|][ \t]*" + number + ")?",
-            re.IGNORECASE,
-        )
-        values = {(float(m.group(1)), float(m.group(2)) if m.group(2) else None) for m in pattern.finditer(text)}
-        if not values:
-            violations.append(f"review.md is missing the {name} score")
+    in_critical = False
+    for raw in outer_text.splitlines():
+        line = raw.strip()
+        if not line:
             continue
-        if len({value for value, _stated in values}) > 1:
-            violations.append(f"review.md contains conflicting {name} scores")
+        if _CRITICAL_HEADING_RE.match(line):
+            in_critical = True
             continue
-        value, stated = next(iter(values))
-        stated_maxima = {stated for _value, stated in values if stated is not None}
-        if stated_maxima - {maximum}:
-            violations.append(f"review {name} maximum {sorted(stated_maxima)[0]:g} does not match the rubric maximum {maximum}")
-        elif value > maximum:
-            violations.append(f"review {name} score {value:g}/{maximum} exceeds its maximum")
-        else:
-            found[name] = value
-    if not violations:
-        total = sum(found.values())
-        if abs(overall - total) > 1e-9:
-            violations.append(
-                f"review overall score {overall}/100 is inconsistent with its category scores "
-                f"(the five categories sum to {total:g}; the overall must equal that sum)"
-            )
+        if in_critical and (_ANY_HEADING_RE.match(line) or _CRITICAL_FOOTER_BREAK_RE.match(line)):
+            in_critical = False
+        if in_critical:
+            bullet_match = re.match(r"^(?:[-*+]|\d+\.)\s+(.*)$", line)
+            item = bullet_match.group(1).strip() if bullet_match else line
+            if item and not _BENIGN_CRITICAL_ITEM_RE.match(item):
+                violations.append(
+                    "review.md lists unresolved findings under Critical despite blocking=false"
+                )
+                break
+    for raw in outer_text.splitlines():
+        line = raw.strip()
+        if _OPEN_P0_LINE_RE.match(line):
+            violations.append("review.md lists an open P0 finding despite blocking=false")
+            break
     return violations
+
+
+def _gate_4_structured_verdict(
+    draft_dir: Path,
+    text: str,
+    expected_nonce: str,
+    verdict_matches: list[re.Match[str]],
+    marker_count: int,
+) -> dict:
+    """Validate a review-verdict:v1 JSON comment block fail-closed."""
+    if marker_count > 1 or len(verdict_matches) > 1:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains duplicate or conflicting review-verdict:v1 blocks"],
+        )
+    if len(verdict_matches) != marker_count:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains a malformed or unclosed review-verdict:v1 block"],
+        )
+
+    raw_json = verdict_matches[0].group(1)
+    try:
+        payload = json.loads(raw_json, object_pairs_hook=_unique_json_object)
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+        return _gate_result(
+            4, "Content Review", False,
+            [f"review-verdict:v1 block is invalid JSON: {exc}"],
+        )
+    if not isinstance(payload, dict):
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 block must be a JSON object"],
+        )
+
+    unknown = sorted(set(payload) - REVIEW_VERDICT_ALLOWED_KEYS)
+    missing = sorted(REVIEW_VERDICT_REQUIRED_KEYS - set(payload))
+    if unknown or missing:
+        errs: list[str] = []
+        if missing:
+            errs.append(f"review-verdict:v1 missing required fields: {', '.join(missing)}")
+        if unknown:
+            errs.append(f"review-verdict:v1 contains unknown fields: {', '.join(unknown)}")
+        return _gate_result(4, "Content Review", False, errs)
+
+    if type(payload["schema_version"]) is not int or payload["schema_version"] != 1:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 schema_version must be integer 1"],
+        )
+
+    nonce_val = payload["nonce"]
+    if not isinstance(nonce_val, str) or not re.fullmatch(r"[0-9a-f]{32}", nonce_val.lower()):
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 nonce must be a 32-character hex string"],
+        )
+    if nonce_val.lower() != expected_nonce:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 nonce does not match external verifier state; provenance check failed"],
+        )
+
+    outer_text = text[: verdict_matches[0].start()] + text[verdict_matches[0].end() :]
+    nonce_lines = re.findall(r"^\s*Nonce:\s*(.*)$", outer_text, re.MULTILINE | re.IGNORECASE)
+    if len(nonce_lines) > 1 or any(line.strip().lower() != expected_nonce for line in nonce_lines):
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains conflicting or malformed Nonce fields outside review-verdict:v1"],
+        )
+
+    stale_violations, stale_warnings, stale_files = _review_staleness(draft_dir)
+    if stale_violations:
+        return _gate_result(
+            4, "Content Review", False, stale_violations, stale_warnings,
+            stale_artifacts=stale_files,
+        )
+
+    blocking = payload["blocking"]
+    reason = payload["reason"]
+    if type(blocking) is not bool:
+        return _gate_result(4, "Content Review", False, ["review-verdict:v1 blocking must be boolean"])
+    if not isinstance(reason, str) or not reason.strip():
+        return _gate_result(4, "Content Review", False, ["review-verdict:v1 reason must be a non-empty string"])
+    reason = reason.strip()
+
+    outer_blocking_lines = [
+        line.strip()
+        for line in outer_text.splitlines()
+        if re.match(r"^\s*BLOCKING:", line, re.IGNORECASE)
+    ]
+    if len(outer_blocking_lines) > 1:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains duplicate BLOCKING lines outside review-verdict:v1"],
+        )
+    for b_line in outer_blocking_lines:
+        bm = BLOCKING_PATTERN.fullmatch(b_line)
+        if not bm or not (bm.group(2) or "").strip() or (bm.group(1).lower() == "true") != blocking:
+            return _gate_result(
+                4, "Content Review", False,
+                ["review.md prose BLOCKING line conflicts with review-verdict:v1 or lacks a reason"],
+            )
+
+    if blocking:
+        return _gate_result(
+            4, "Content Review", False,
+            [f"reviewer blocked: {reason}"],
+            stale_warnings,
+            blocking=True, reason=reason,
+        )
+
+    metric_violations: list[str] = []
+    overall = payload["overall_score"]
+    score: int | None = None
+    if type(overall) is not int or not (0 <= overall <= 100):
+        metric_violations.append("review-verdict:v1 overall_score must be an integer in 0..100")
+    else:
+        score = overall
+        if score < 90:
+            metric_violations.append(f"review overall score {score}/100 is below 90")
+
+    categories = payload["categories"]
+    if not isinstance(categories, dict):
+        metric_violations.append("review-verdict:v1 categories must be an object")
+    else:
+        expected_cats = set(REVIEW_CATEGORY_MAX)
+        actual_cats = set(categories)
+        if actual_cats != expected_cats:
+            missing_cats = sorted(expected_cats - actual_cats)
+            extra_cats = sorted(actual_cats - expected_cats)
+            if missing_cats:
+                metric_violations.append(f"review-verdict:v1 missing categories: {', '.join(missing_cats)}")
+            if extra_cats:
+                metric_violations.append(f"review-verdict:v1 unknown categories: {', '.join(extra_cats)}")
+        else:
+            cat_sum = 0
+            cat_ok = True
+            for name, maximum in REVIEW_CATEGORY_MAX.items():
+                val = categories[name]
+                if type(val) is not int or not (0 <= val <= maximum):
+                    metric_violations.append(
+                        f"review-verdict:v1 {name} score {val!r} must be an integer in 0..{maximum}"
+                    )
+                    cat_ok = False
+                else:
+                    cat_sum += val
+            if cat_ok and score is not None and cat_sum != score:
+                metric_violations.append(
+                    f"review overall score {score}/100 is inconsistent with its category scores "
+                    f"(the five categories sum to {cat_sum}; the overall must equal that sum)"
+                )
+
+    baseline = payload.get("baseline_overall_score")
+    if baseline is not None:
+        if type(baseline) is not int or not (0 <= baseline <= 100):
+            metric_violations.append("review-verdict:v1 baseline_overall_score must be an integer in 0..100")
+        elif score is not None and score < baseline:
+            metric_violations.append(
+                f"rewrite score {score}/100 regressed below baseline score {baseline}/100"
+            )
+
+    p0_open = payload["p0_open"]
+    if not isinstance(p0_open, list) or not all(isinstance(item, str) for item in p0_open):
+        metric_violations.append("review-verdict:v1 p0_open must be a list of strings")
+    elif p0_open:
+        metric_violations.append(f"review-verdict:v1 lists {len(p0_open)} open P0 finding(s) despite blocking=false")
+
+    p0_resolved = payload.get("p0_resolved")
+    if p0_resolved is not None and (
+        not isinstance(p0_resolved, list) or not all(isinstance(item, str) for item in p0_resolved)
+    ):
+        metric_violations.append("review-verdict:v1 p0_resolved must be a list of strings")
+
+    metric_violations.extend(_outer_prose_contradictions(outer_text))
+
+    if metric_violations:
+        return _gate_result(
+            4, "Content Review", False, metric_violations, stale_warnings,
+            blocking=False, reason=reason, score=score,
+        )
+
+    return _gate_result(
+        4, "Content Review", True, [], stale_warnings,
+        blocking=False, reason=reason, score=score,
+    )
 
 
 def gate_4_content_review(draft_dir: Path) -> dict:
     """Check that the blog-reviewer agent has run and emitted review.md
-    with `BLOCKING: false`, a matching Nonce, and a machine-checkable score.
+    with a structured <!-- review-verdict:v1 {...} --> block, matching Nonce,
+    and machine-checkable score.
 
     Editorial style diagnostics such as phrase counts, type-token ratio, and
     sentence-length variance are never authorship classifiers or blocking
@@ -3112,118 +3357,24 @@ def gate_4_content_review(draft_dir: Path) -> dict:
     expected_nonce, nonce_error = _read_expected_review_nonce(draft_dir)
     if nonce_error or expected_nonce is None:
         return _gate_result(4, "Content Review", False, [nonce_error or "review verifier state missing"])
-    nonce_matches = list(NONCE_PATTERN.finditer(text))
-    nonce_fields = re.findall(r"^\s*Nonce:", text, re.MULTILINE | re.IGNORECASE)
-    if len(nonce_fields) > 1:
-        return _gate_result(4, "Content Review", False, ["review.md contains duplicate or conflicting Nonce fields"])
-    nonce_match = nonce_matches[0] if len(nonce_matches) == 1 else None
-    if not nonce_match:
+
+    marker_count = len(REVIEW_VERDICT_MARKER_RE.findall(text))
+    if marker_count > 1:
+        return _gate_result(
+            4, "Content Review", False,
+            [f"review.md contains duplicate review-verdict markers ({marker_count}); expected exactly one"],
+        )
+    verdict_matches = list(REVIEW_VERDICT_BLOCK_RE.finditer(text))
+    if not marker_count and not verdict_matches:
         return _gate_result(
             4, "Content Review", False,
             [
-                "review.md is missing the `Nonce: <hex>` line required for provenance. "
-                "The orchestrator must pass the nonce printed by --init-review-nonce "
-                "to the blog-reviewer agent."
+                "review.md is missing the required <!-- review-verdict:v1 {...} --> block; "
+                "legacy prose-only verdicts are not accepted in v2.4.0"
             ],
         )
-    actual_nonce = nonce_match.group(1).lower()
-    if actual_nonce != expected_nonce:
-        return _gate_result(
-            4, "Content Review", False,
-            ["review.md Nonce does not match external verifier state; provenance check failed"],
-        )
-    stale_violations, stale_warnings, stale_files = _review_staleness(draft_dir)
-    if stale_violations:
-        # The review judged different artifacts, so its score and decision say
-        # nothing about this draft. Report the cause alone.
-        return _gate_result(
-            4, "Content Review", False, stale_violations, stale_warnings,
-            stale_artifacts=stale_files,
-        )
-
-    non_empty = [line.strip() for line in text.splitlines() if line.strip()]
-    if not non_empty:
-        return _gate_result(4, "Content Review", False, ["review.md is empty"])
-    final_match = BLOCKING_PATTERN.fullmatch(non_empty[-1])
-    all_decisions = [BLOCKING_PATTERN.fullmatch(line) for line in non_empty]
-    all_decisions = [m for m in all_decisions if m is not None]
-    if not final_match:
-        return _gate_result(
-            4, "Content Review", False,
-            ["review.md last non-empty line must be `BLOCKING: true|false (reason)`"],
-        )
-    if {m.group(1).lower() for m in all_decisions} == {"true", "false"}:
-        return _gate_result(
-            4, "Content Review", False,
-            ["review.md contains conflicting BLOCKING decisions"],
-        )
-
-    decision_fields = [line for line in non_empty if re.match(r"^BLOCKING:", line, re.IGNORECASE)]
-    if len(decision_fields) != 1:
-        return _gate_result(4, "Content Review", False, ["review.md must contain exactly one final BLOCKING decision"])
-    blocking = final_match.group(1).lower() == "true"
-    reason = (final_match.group(2) or "").strip()
-    if not reason:
-        return _gate_result(4, "Content Review", False, ["review.md final BLOCKING decision requires a non-empty reason"])
-    if blocking:
-        return _gate_result(
-            4, "Content Review", False,
-            [f"reviewer blocked: {reason or 'see review.md'}"],
-            blocking=True, reason=reason,
-        )
-    metric_violations: list[str] = []
-    score_matches = list(re.finditer(r"Overall Score:\s*(\d{1,3})\s*/\s*100", text, re.IGNORECASE))
-    score_fields = re.findall(r"Overall Score:", text, re.IGNORECASE)
-    score_match = score_matches[0] if len(score_matches) == 1 and len(score_fields) == 1 else None
-    if len(score_fields) > 1:
-        metric_violations.append("review.md contains duplicate or conflicting Overall Score fields")
-    if not score_match:
-        metric_violations.append("review.md missing machine-readable Overall Score: N/100")
-        score = None
-    else:
-        score = int(score_match.group(1))
-        if score < 0 or score > 100:
-            metric_violations.append(f"review overall score {score}/100 is outside 0..100")
-        elif score < 90:
-            metric_violations.append(f"review overall score {score}/100 is below 90")
-
-    if score is not None and 0 <= score <= 100:
-        metric_violations.extend(_category_score_violations(text, score))
-
-    # Accept the existing no/zero P0 forms only as affirmative fields or
-    # complete decision clauses. Substring matching would accept negation
-    # such as "There are not zero P0 issues" or "zero P0 issues except ...".
-    clearance_field = re.compile(
-        r"(?:[-*]\s+)?(?:no|zero)\s+P0s?(?:\s+issues?)?"
-        r"(?:\s+(?:found|remain|remaining|outstanding))?[.!]?",
-        re.IGNORECASE,
-    )
-    affirmative_lines = {line for line in non_empty if clearance_field.fullmatch(line)}
-    decision_clauses = [clause.strip() for clause in re.split(r"[;,]", reason)]
-    affirmative_clauses = [clause for clause in decision_clauses if clearance_field.fullmatch(clause)]
-    if not affirmative_lines and not affirmative_clauses:
-        metric_violations.append("review missing an explicit affirmative no/zero P0 clearance")
-    else:
-        for line in non_empty:
-            if line in affirmative_lines:
-                continue
-            if line == non_empty[-1]:
-                remainder = reason
-                for clause in affirmative_clauses:
-                    remainder = remainder.replace(clause, "", 1)
-            else:
-                remainder = line
-            if re.search(r"\bP0s?\b", remainder, re.IGNORECASE):
-                if not re.match(r"^(?:[-*]\s*)?(?:resolved|cleared|fixed)\s+P0\s*:", line, re.IGNORECASE):
-                    metric_violations.append("review mentions P0 without a no/zero P0 clearance for that finding")
-                    break
-
-    if metric_violations:
-        return _gate_result(4, "Content Review", False, metric_violations, blocking=False, reason=reason, score=score)
-
-    return _gate_result(
-        4, "Content Review", True, [], stale_warnings,
-        blocking=False, reason=reason, score=score,
+    return _gate_4_structured_verdict(
+        draft_dir, text, expected_nonce, verdict_matches, marker_count
     )
 
 

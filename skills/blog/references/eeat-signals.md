@@ -39,27 +39,16 @@ publisher and the page also exposes clear editorial ownership.
 ### Authorship Integrity (Google helpful-content page, updated 2026-10-05)
 
 Source: https://developers.google.com/search/docs/fundamentals/creating-helpful-content
-(page shows "Last updated 2026-10-05 UTC"; fetched 2026-10-11).
+(Last updated 2026-10-05 UTC; see `google-landscape-2026.md` for the full
+Who/How/Why summary and update-lifecycle rules).
 
-- Google strongly encourages accurate authorship information, such as bylines,
-  where readers might expect it.
-- Google describes fabricating creator profiles (AI-generated headshots,
-  made-up names, false credentials) as a form of deception. Never invent an
-  author, a headshot, or a credential. If no real accountable person exists, use
-  the real publisher or editorial team and state what is true.
-- Google lists changing a page's date to look fresh, when the content has not
-  substantially changed, as a warning sign. Move `dateModified` only after a
-  substantive edit.
-- Google asks whether automation, including AI generation, is self-evident to
-  visitors through disclosures or other ways. Disclose AI assistance where
-  readers would expect it (see
-  https://developers.google.com/search/docs/fundamentals/using-gen-ai-content,
-  updated 2026-10-01).
-- Who, How, and Why: who created the content (byline, author page), how it was
-  created (method, testing, any automation), and why it exists (to help readers,
-  not to attract search traffic). Google calls Why perhaps the most important.
-- Google also says E-E-A-T is not itself a ranking factor. Treat the above as
-  editorial integrity checks, not a score hack.
+- Use real, verifiable authorship (bylines and author pages where readers expect
+  them). Fabricating creator profiles (AI headshots, invented names, false
+  credentials) is a form of deception; when no individual author exists, credit
+  the real publisher or editorial team.
+- Update `dateModified` only after substantive content changes, disclose AI
+  assistance where readers expect it (`using-gen-ai-content`, 2026-10-01), and
+  treat E-E-A-T as an editorial integrity lens rather than a ranking factor.
 
 ---
 
@@ -279,7 +268,7 @@ interpret the evidence. No fixed citation form is required. See
 ## September 2025 QRG Key Principle
 
 Google's Quality Rater Guidelines (September 11, 2025 revision) remain the
-current QRG in mid-2026 as of 2026-07-07. That 182-page version renamed "YMYL
+latest published QRG checked as of 2026-11-27. That 182-page version renamed "YMYL
 Society" to "YMYL Government, Civics & Society," added AI Overview evaluation
 examples, and assigned lowest ratings to value-less auto or AI content.
 

@@ -71,6 +71,8 @@ Flags of `analyze_blog.py` (from its argparse):
 | `--batch` | Analyze every `.md`, `.mdx` and `.html` file under the directory, recursively. Skips dot-directories, symlinks, `node_modules`, `vendor`, `dist`, `build`, `coverage`, `reports`, `artifacts`, `outputs` |
 | `--sort score\|name\|words` | Batch order, default `score`. `score` and `words` sort **highest first** (descending); `name` sorts by path. Ties break by path |
 | `--format json\|markdown\|table` | Default `json` |
+| `--lang CODE` | Force language profile (`en`, `id`, `tr`, `fr`, `es`, `pt`, `ru`, `uk`); default auto-detects or reads frontmatter `lang` |
+| `--primary-source-domain DOMAIN` | Repeatable opt-in Tier 1 domain (or comma-separated `CLAUDE_BLOG_PRIMARY_SOURCE_DOMAINS` env var; full domain required, bare TLDs rejected) |
 | `--category content\|seo\|eeat\|technical\|ai` | Detailed breakdown for one category |
 | `--fix` | Prioritized fix list |
 | `--output PATH` | Write JSON or markdown to a file |
@@ -327,43 +329,10 @@ Run `/blog rewrite <file>` to apply these optimizations automatically.
 Standard detailed report as shown above.
 
 ### JSON Export (`--format json`)
-Machine-readable output for integration with CI/CD or dashboards. Emit the
-analyzer's JSON unchanged and add judgment as sibling fields, so the shape stays
-the one `analyze_blog.py` produces:
-```json
-{
-  "file": "post.md",
-  "score": {
-    "total": 78,
-    "rating": "Acceptable",
-    "categories": {
-      "content_quality": 22,
-      "seo_optimization": 18,
-      "eeat_signals": 12,
-      "technical_elements": 13,
-      "ai_citation_readiness": 13
-    },
-    "category_details": { "content_quality": { "score": 22, "max": 30, "breakdown": {} } },
-    "issues": [{ "category": "technical", "severity": "medium", "issue": "..." }]
-  },
-  "ai_signals": {
-    "ai_phrases_found": ["Furthermore"],
-    "vocabulary_diversity_ttr": 0.44,
-    "editorial_style_only": true,
-    "not_an_authorship_classifier": true
-  },
-  "judgment": { "notes": [], "adjusted_findings": [] },
-  "rubric": null,
-  "cognitive_load": null
-}
-```
+Emit the analyzer's JSON unchanged and add `judgment` (`notes`, `adjusted_findings`), `rubric`, and `cognitive_load` as sibling fields so downstream tooling sees the exact `analyze_blog.py` schema (`file`, `language`, `score`, `ai_signals`, `readability`, `citations`, `links`, `schema`).
 
 ### Table Export (`--format table`)
-Compact summary for quick review:
-```
-File            | Score | Rating     | Content | SEO | EEAT | Tech | AI-Ready | Evidence/Readiness Issue
-post.md         |    78 | Acceptable |   22/30 | 18/25 | 12/15 | 13/15 |    13/15 | Source method unclear
-```
+Compact single-line-per-post summary (`File | Score | Rating | Content | SEO | EEAT | Tech | AI-Ready | Top Issue`).
 
 ## Batch Mode
 

@@ -384,3 +384,44 @@ jobs:
         if: matrix.shell == 'pwsh'
         shell: pwsh
         run: ./tests/windows/windows_installer_ownership_smoke.ps1
+
+  windows-test:
+    # Run cross-platform Python unit and browser-gate regressions on Windows so
+    # O_BINARY, CRLF hashing, and dir_fd fallbacks cannot regress silently.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, SHA-pinned
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, SHA-pinned
+        with:
+          python-version: "3.12"
+
+      - name: Install dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Install Patchright Chromium
+        run: python -m patchright install chromium
+
+      - name: Run Windows cross-platform test suite
+        env:
+          CLAUDE_BLOG_REQUIRE_BROWSER: "1"
+        run: >-
+          python -m pytest -v -rs
+          tests/test_windows_io_safety.py
+          tests/test_gate4_structured_verdict.py
+          tests/test_preflight_wave3.py
+          tests/test_analyze_blog.py
+          tests/test_analyze_hardening.py
+          tests/test_audio_wave3.py
+          tests/test_content_currency.py
+          tests/test_google_updates_ledger.py
+          tests/test_manifest_layout.py
+          tests/test_command_coherence.py
+          tests/test_version_coherence.py

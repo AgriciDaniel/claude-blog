@@ -330,19 +330,23 @@ def test_skill_md_documents_untrusted_data_contract(tmp_path: Path) -> None:
     layer; this test is the doc-presence layer.
     """
     orchestrator = (ROOT / "skills" / "blog" / "SKILL.md").read_text(encoding="utf-8")
-    # Load-bearing phrases that MUST be present
-    must_have_exact = [
+    details = (ROOT / "skills" / "blog" / "references" / "orchestration-details.md").read_text(encoding="utf-8")
+    # Load-bearing phrases in the concise orchestrator entrypoint
+    must_have_orchestrator = [
         "Untrusted-Data Contract",
         "indirect prompt-injection",
-        "Sanitize",
-        "nonce",  # v1.8.2 per-load random nonce hardening
-        "secrets.token_hex",  # specifies the nonce-generation API
-        "load_untrusted_root.py",  # v1.8.3 code-enforced helper reference
-        "OUTERMOST",  # v1.8.4 outer-nonce authority instruction (5TH-AUDIT-006)
+        "nonce",
+        "load_untrusted_root.py",
+        "OUTERMOST",
     ]
-    for phrase in must_have_exact:
+    for phrase in must_have_orchestrator:
         assert phrase in orchestrator, (
             f"Untrusted-Data Contract weakened: missing load-bearing phrase {phrase!r}"
+        )
+    # Detailed specification moved to orchestration-details.md
+    for phrase in ("Sanitize", "secrets.token_hex", "OUTERMOST"):
+        assert phrase in details, (
+            f"orchestration-details.md missing Untrusted-Data Contract detail {phrase!r}"
         )
     must_have_caseinsensitive = [
         "tool-boundary",
@@ -363,7 +367,7 @@ def test_skill_md_documents_untrusted_data_contract(tmp_path: Path) -> None:
         "trusted by default",
     ]
     for phrase in forbidden:
-        assert phrase not in low, (
+        assert phrase not in low and phrase not in details.lower(), (
             f"Untrusted-Data Contract weakened: contains escape-hatch {phrase!r}"
         )
 
@@ -433,28 +437,21 @@ def test_discourse_research_rejects_too_many_items(tmp_path: Path) -> None:
 
 
 def test_orchestrator_has_untrusted_data_contract() -> None:
-    """skills/blog/SKILL.md must document the project-root file fencing contract.
-
-    Regression guard: if this section is ever removed or weakened, the
-    indirect prompt-injection defense for BRAND.md / VOICE.md / DISCOURSE.md
-    auto-load is gone. The section must mention all three files and the
-    'untrusted-data' / 'fence' concepts.
-    """
+    """skills/blog/SKILL.md and orchestration-details.md must document the project-root file fencing contract."""
     orchestrator = (ROOT / "skills" / "blog" / "SKILL.md").read_text(encoding="utf-8")
+    details = (ROOT / "skills" / "blog" / "references" / "orchestration-details.md").read_text(encoding="utf-8")
     assert "Untrusted-Data Contract" in orchestrator, (
         "skills/blog/SKILL.md is missing the 'Untrusted-Data Contract' section "
         "that fences project-root files against prompt injection."
     )
     for f in ("BRAND.md", "VOICE.md", "DISCOURSE.md"):
         assert f in orchestrator, f"orchestrator does not mention {f}"
-    # Must instruct fencing
-    assert "BEGIN UNTRUSTED PROJECT-ROOT CONTEXT" in orchestrator, (
-        "orchestrator does not specify the fence-block format for untrusted "
+    assert "BEGIN UNTRUSTED PROJECT-ROOT CONTEXT" in details, (
+        "orchestration-details.md does not specify the fence-block format for untrusted "
         "project-root content."
     )
-    # Must instruct sanitization
-    assert "ignore previous" in orchestrator.lower(), (
-        "orchestrator does not list the 'ignore previous' injection pattern "
+    assert "ignore previous" in details.lower(), (
+        "orchestration-details.md does not list the 'ignore previous' injection pattern "
         "in its sanitization scan."
     )
 

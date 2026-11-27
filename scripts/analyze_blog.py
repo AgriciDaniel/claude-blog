@@ -94,10 +94,11 @@ def _print_dependency_notice() -> None:
 
 AI_PHRASES = [
     "in today's digital landscape", "it's important to note", "in conclusion",
-    "dive into", "game-changer", "navigate the landscape", "revolutionize",
-    "leverage", "comprehensive guide", "in the ever-evolving", "seamlessly",
-    "cutting-edge", "harness the power", "at its core", "rich tapestry",
-    "empower", "state-of-the-art",
+    "dive into", "deep dive", "game-changer", "navigate the landscape",
+    "revolutionize", "leverage", "comprehensive guide", "in the ever-evolving",
+    "in the ever-evolving world of", "seamlessly", "seamless integration",
+    "cutting-edge", "harness the power", "harness the power of", "at its core",
+    "rich tapestry", "empower", "state-of-the-art",
 ]
 
 # Configurable editorial terms to flag for manual review.
@@ -144,100 +145,110 @@ MAX_INPUT_BYTES = 10 * 1024 * 1024
 TIER1_DOMAINS = [
     'nature.com', 'science.org', 'gov', 'edu', 'who.int', 'nih.gov',
     'cdc.gov', 'bls.gov', 'census.gov', 'europa.eu', 'un.org',
-    'ieee.org', 'acm.org', 'arxiv.org', 'pubmed.ncbi',
+    'ieee.org', 'acm.org', 'arxiv.org', 'pubmed.ncbi.nlm.nih.gov',
+    'developers.google.com', 'w3.org', 'ietf.org', 'iso.org',
+    'oecd.org', 'worldbank.org',
 ]
 
 TIER2_DOMAINS = [
     'reuters.com', 'apnews.com', 'bbc.com', 'nytimes.com',
     'washingtonpost.com', 'economist.com', 'forbes.com', 'hbr.org',
-    'mckinsey.com', 'gartner.com', 'statista.com', 'pew', 'gallup.com',
+    'mckinsey.com', 'gartner.com', 'statista.com', 'pewresearch.org',
+    'gallup.com', 'ahrefs.com', 'sparktoro.com', 'seerinteractive.com',
+    'brightedge.com', 'semrush.com', 'moz.com',
 ]
 
-LANGUAGE_PROFILES: dict[str, dict[str, Any]] = {
-    'en': {
-        'summary_labels': (
-            r'TL;?DR', r'key takeaway', r'the bottom line',
-            r'what you.ll learn', r'at a glance', r'in brief',
-        ),
-        'about_patterns': (
-            r'\babout\s+(?:us|the author|me)\b', r'/about(?:[/?#]|$)',
-        ),
-        'contact_patterns': (r'\bcontact\b', r'/contact(?:[/?#]|$)'),
-        'first_person_patterns': (
-            r'\bI\s+(?:found|discovered|tested|built|created|noticed|learned|experienced)\b',
-            r'\b(?:we|our team)\s+(?:tested|built|ran|analyzed|measured|conducted|found|discovered)\b',
-            r'\bin (?:my|our) experience\b',
-            r'\bfrom (?:my|our) (?:testing|research|analysis|work)\b',
-        ),
-        'methodology_patterns': (
-            r'\b(?:methodology|sample size|test setup|testing method|research method)\b',
-            r'\b(?:we|I|our team)\s+(?:tested|measured|analyzed|conducted)\b[^.\n]{0,180}'
-            r'(?:\d|https?://|\[[^\]\n]{1,300}\]\(https?://)',
-        ),
-        'readability_model': 'flesch',
+_DOMAIN_LABEL_RE = re.compile(
+    r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$'
+)
+
+
+def _validate_primary_domain(raw: str) -> str:
+    """Validate and normalize an opt-in primary source domain (rejects bare TLDs/wildcards)."""
+    candidate = raw.strip().lower().rstrip('.')
+    if not candidate or '://' in candidate or '/' in candidate or '*' in candidate:
+        raise ValueError(f'invalid primary source domain: {raw!r}')
+    try:
+        ascii_domain = candidate.encode('idna').decode('ascii').lower()
+    except UnicodeError as exc:
+        raise ValueError(f'invalid IDNA primary source domain: {raw!r}') from exc
+    if len(ascii_domain) > 253 or not _DOMAIN_LABEL_RE.fullmatch(ascii_domain):
+        raise ValueError(f'primary source domain must be a valid FQDN (not a bare TLD): {raw!r}')
+    return ascii_domain
+
+
+def _resolve_primary_source_domains(cli_domains: list[str] | tuple[str, ...] | None = None) -> tuple[str, ...]:
+    """Combine CLI --primary-source-domain values with CLAUDE_BLOG_PRIMARY_SOURCE_DOMAINS."""
+    raw_items: list[str] = []
+    env_raw = os.environ.get('CLAUDE_BLOG_PRIMARY_SOURCE_DOMAINS', '').strip()
+    if env_raw:
+        raw_items.extend(part.strip() for part in env_raw.split(',') if part.strip())
+    if cli_domains:
+        for item in cli_domains:
+            raw_items.extend(part.strip() for part in item.split(',') if part.strip())
+    seen: list[str] = []
+    for item in raw_items:
+        norm = _validate_primary_domain(item)
+        if norm not in seen:
+            seen.append(norm)
+    return tuple(seen)
+
+
+_BUILTIN_EN_PROFILE: dict[str, Any] = {
+    'label': 'English',
+    'auto_detect': False,
+    'summary_labels': (
+        r'TL;?DR', r'key takeaway', r'the bottom line',
+        r'what you.ll learn', r'at a glance', r'in brief',
+    ),
+    'about_patterns': (
+        r'\babout\s+(?:us|the author|me)\b', r'/about(?:[/?#]|$)',
+    ),
+    'contact_patterns': (r'\bcontact\b', r'/contact(?:[/?#]|$)'),
+    'first_person_patterns': (
+        r'\bI\s+(?:found|discovered|tested|built|created|noticed|learned|experienced)\b',
+        r'\b(?:we|our team)\s+(?:tested|built|ran|analyzed|measured|conducted|found|discovered)\b',
+        r'\bin (?:my|our) experience\b',
+        r'\bfrom (?:my|our) (?:testing|research|analysis|work)\b',
+    ),
+    'methodology_patterns': (
+        r'\b(?:methodology|sample size|test setup|testing method|research method)\b',
+        r'\b(?:we|I|our team)\s+(?:tested|measured|analyzed|conducted)\b[^.\n]{0,180}'
+        r'(?:\d|https?://|\[[^\]\n]{1,300}\]\(https?://)',
+    ),
+    'example_patterns': (
+        r'\bfor example\b', r'\bfor instance\b', r'\bsuch as\b',
+        r'\blet\'s say\b', r'\bhere\'s (?:an|a) example\b', r'\be\.g\.',
+    ),
+    'entity_definition_verbs': ('is', 'are', 'refers to', 'means'),
+    'transition_words': tuple(TRANSITION_WORDS),
+    'topic_stopwords': (
+        'about', 'after', 'also', 'and', 'are', 'but', 'for', 'from', 'have',
+        'how', 'into', 'its', 'not', 'that', 'the', 'their', 'this', 'with',
+        'what', 'when', 'where', 'which', 'why', 'your',
+    ),
+    'readability': {
+        'model': 'flesch',
+        'label': 'Flesch Reading Ease',
+        'syllable_mode': 'english_textstat',
+        'a': 206.835,
+        'b': 1.015,
+        'c': 84.6,
+        'wpm': 238,
+        'good_min': 60,
+        'good_max': 70,
+        'ok_min': 55,
+        'ok_max': 75,
+        'pass_min': 45,
+        'pass_max': 80,
     },
-    'id': {
-        # Indonesian is selected only when declared in frontmatter because it
-        # has no distinctive markers reliable enough for automatic detection.
-        'summary_labels': (
-            r'jawaban singkat', r'ringkasan', r'intinya', r'singkatnya', r'TL;?DR',
-        ),
-        'about_patterns': (
-            r'/tentang(?:-kami)?(?:[/?#]|$)', r'\btentang kami\b',
-            r'\bprofil (?:perusahaan|kami)\b',
-        ),
-        'contact_patterns': (
-            r'/kontak(?:[/?#]|$)', r'/hubungi(?:-kami)?(?:[/?#]|$)',
-            r'\bhubungi kami\b', r'\bkontak kami\b',
-        ),
-        'first_person_patterns': (
-            r'\b(?:kami|tim kami)\s+(?:menguji|mengaudit|membedah|mengukur|menemukan|'
-            r'menangani|mencatat|menganalisis|membandingkan|mengelola)\b',
-            r'\b(?:dari|berdasarkan|menurut)\s+pengalaman kami\b',
-            r'\bkasus yang (?:paling )?kami (?:ingat|tangani|temui)\b',
-            r'\bdi akun (?:klien )?yang kami (?:audit|kelola|pegang)\b',
-            r'\bdata internal(?: kami)?\b',
-        ),
-        'methodology_patterns': (
-            r'\b(?:metode|metodologi|sampel|ukuran sampel|data internal|'
-            r'dari \d+ (?:akun|klien|kampanye))\b',
-            r'\b(?:kami|tim kami)\s+(?:menguji|mengukur|menganalisis|mengaudit|'
-            r'membedah|membandingkan)\b[^.\n]{0,180}'
-            r'(?:\d|https?://|\[[^\]\n]{1,300}\]\(https?://)',
-        ),
-        # Keep the existing fallback until a validated Indonesian readability
-        # formula is available in this analyzer.
-        'readability_model': 'flesch',
-    },
-    'tr': {
-        'summary_labels': (r'özet', r'özetle', r'kısaca'),
-        'about_patterns': (
-            r'/biz-kimiz(?:[/?#]|$)', r'/hakk[ıi]m[ıi]zda(?:[/?#]|$)',
-            r'\bbiz kimiz\b', r'\bhakk[ıi]m[ıi]zda\b',
-        ),
-        'contact_patterns': (
-            r'/ilet[iİ]ş[iİ]m(?:[/?#]|$)', r'\bilet[iİ]ş[iİ]m\b',
-        ),
-        'first_person_patterns': (
-            r'\b(?:biz|ekibimiz)\s+(?:test ettik|oluşturduk|inceledik|ölçtük|analiz ettik|derledik|bulduk)\b',
-            r'\b(?:kendi\s+)?(?:kayıtlarımızdan|verilerimizden|analizimizden)\s+'
-            r'(?:derlediğimiz|çıkardığımız|ölçtüğümüz)\b',
-            r'\bportfolyomuzun\b[^.\n]{0,120}\bsayımından çıkarıldı\b',
-            r'\b(?:deneyimimize|tecrübemize) göre\b',
-        ),
-        'methodology_patterns': (
-            r'\b(?:yöntem|metodoloji|örneklem|örneklem büyüklüğü|test düzeni|araştırma yöntemi|sayım|kayıt)\b',
-            r'\b(?:biz|ekibimiz)\s+(?:test ettik|ölçtük|analiz ettik)\b[^.\n]{0,180}'
-            r'(?:\d|https?://|\[[^\]\n]{1,300}\]\(https?://)',
-        ),
-        'readability_model': 'atesman',
-    },
+    'readability_model': 'flesch',
 }
 
 
 def _read_safely(path: Path, max_bytes: int = MAX_INPUT_BYTES) -> str:
     """Read a regular non-symlink file with a size cap."""
-    flags = os.O_RDONLY
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     elif path.is_symlink():
@@ -254,12 +265,57 @@ def _read_safely(path: Path, max_bytes: int = MAX_INPUT_BYTES) -> str:
             raise ValueError(f"not a regular file: {path}")
         if st.st_size > max_bytes:
             raise ValueError(f"input exceeds size cap ({st.st_size} > {max_bytes}): {path}")
-        data = os.read(fd, max_bytes + 1)
+        chunks: list[bytes] = []
+        total = 0
+        while total <= max_bytes:
+            chunk = os.read(fd, min(65536, max_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        data = b"".join(chunks)
     finally:
         os.close(fd)
     if len(data) > max_bytes:
         raise ValueError(f"input exceeds size cap after read ({max_bytes}): {path}")
     return data.decode("utf-8")
+
+
+def _load_language_profiles() -> dict[str, dict[str, Any]]:
+    """Load data/language-profiles.json safely with an inline English fallback."""
+    profiles: dict[str, dict[str, Any]] = {'en': dict(_BUILTIN_EN_PROFILE)}
+    here = Path(__file__).resolve().parent
+    candidates = (
+        here.parent / 'data' / 'language-profiles.json',
+        here.parent / 'skills' / 'blog' / 'data' / 'language-profiles.json',
+        here / 'data' / 'language-profiles.json',
+    )
+    for candidate in candidates:
+        if not candidate.exists():
+            continue
+        try:
+            raw = json.loads(_read_safely(candidate, max_bytes=1024 * 1024))
+        except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError):
+            continue
+        loaded = raw.get('profiles') if isinstance(raw, dict) else None
+        if not isinstance(loaded, dict):
+            continue
+        for code, entry in loaded.items():
+            if not isinstance(code, str) or not isinstance(entry, dict):
+                continue
+            merged = dict(_BUILTIN_EN_PROFILE)
+            merged.update(entry)
+            read_cfg = dict(_BUILTIN_EN_PROFILE['readability'])
+            if isinstance(entry.get('readability'), dict):
+                read_cfg.update(entry['readability'])
+            merged['readability'] = read_cfg
+            merged['readability_model'] = read_cfg.get('model', 'flesch')
+            profiles[code.lower()] = merged
+        break
+    return profiles
+
+
+LANGUAGE_PROFILES: dict[str, dict[str, Any]] = _load_language_profiles()
 
 
 def _safe_write_text(path: str | Path, text: str) -> None:
@@ -567,8 +623,19 @@ def extract_html_for_analysis(content: str) -> tuple[dict[str, Any], str]:
     return dict(parser.metadata), parser.analysis_text()
 
 
-def _detect_language(frontmatter: dict[str, Any], body: str) -> str:
-    """Resolve a supported language profile without broad language guessing."""
+def _detect_language(
+    frontmatter: dict[str, Any],
+    body: str,
+    lang_override: str | None = None,
+) -> str:
+    """Resolve a supported language profile via CLI override, frontmatter, or conservative cues."""
+    if lang_override:
+        primary = re.split(r'[-_]', lang_override.strip().lower(), maxsplit=1)[0]
+        if primary not in LANGUAGE_PROFILES:
+            supported = ', '.join(sorted(LANGUAGE_PROFILES))
+            raise ValueError(f'Unsupported language {lang_override!r}; supported: {supported}')
+        return primary
+
     declared = str(
         frontmatter.get('lang')
         or frontmatter.get('language')
@@ -579,10 +646,45 @@ def _detect_language(frontmatter: dict[str, Any], body: str) -> str:
         primary = re.split(r'[-_]', declared, maxsplit=1)[0]
         return primary if primary in LANGUAGE_PROFILES else 'en'
 
-    strong_turkish_markers = len(re.findall(r'[ığşİĞŞ]', body))
     letters = len(re.findall(r'[^\W\d_]', body, re.UNICODE))
-    if strong_turkish_markers >= 2 and strong_turkish_markers / max(letters, 1) >= 0.002:
+    if letters < 20:
+        return 'en'
+
+    cyrillic_letters = len(re.findall(r'[\u0400-\u04FF]', body))
+    if cyrillic_letters / max(letters, 1) >= 0.30:
+        if 'uk' in LANGUAGE_PROFILES and len(re.findall(r'[іїєґІЇЄҐ]', body)) >= 2:
+            return 'uk'
+        if 'ru' in LANGUAGE_PROFILES:
+            return 'ru'
+
+    strong_turkish_markers = len(re.findall(r'[ığşİĞŞ]', body))
+    if 'tr' in LANGUAGE_PROFILES and strong_turkish_markers >= 2 and strong_turkish_markers / max(letters, 1) >= 0.002:
         return 'tr'
+
+    # Conservative stopword auto-detection for Latin-script profiles (fr, es, pt).
+    words = [w.lower() for w in re.findall(r"[^\W\d_]+", body, re.UNICODE)]
+    if len(words) >= 30:
+        en_stops = set(LANGUAGE_PROFILES['en'].get('topic_stopwords', ())) | {
+            'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were',
+        }
+        en_hits = sum(1 for w in words if w in en_stops)
+        scored: list[tuple[int, str]] = []
+        for code in ('fr', 'es', 'pt'):
+            prof = LANGUAGE_PROFILES.get(code)
+            if not prof or not prof.get('auto_detect'):
+                continue
+            sw = set(prof.get('detect_stopwords', ()))
+            if not sw:
+                continue
+            hits = sum(1 for w in words if w in sw)
+            scored.append((hits, code))
+        if scored:
+            scored.sort(reverse=True)
+            best_hits, best_code = scored[0]
+            second_hits = scored[1][0] if len(scored) > 1 else 0
+            if best_hits >= 6 and best_hits >= max(en_hits * 2, 1) and best_hits >= int(second_hits * 1.4) + 1:
+                return best_code
+
     return 'en'
 
 
@@ -776,11 +878,14 @@ def analyze_charts(content: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _classify_source_tier(url: str) -> int:
+def _classify_source_tier(url: str, extra_tier1: tuple[str, ...] = ()) -> int:
     """Classify a URL into tier 1, 2, or 3."""
     host = _hostname(url)
     if not host:
         return 3
+    for domain in extra_tier1:
+        if _host_matches_domain(host, domain):
+            return 1
     for domain in TIER1_DOMAINS:
         if _host_matches_domain(host, domain):
             return 1
@@ -790,9 +895,9 @@ def _classify_source_tier(url: str) -> int:
     return 3
 
 
-def analyze_citations(content: str) -> dict[str, Any]:
-    """Analyze statistics and their citations with tier classification."""
-    stat_patterns = re.findall(r'\d+\.?\d*%', content)
+def analyze_citations(content: str, extra_tier1: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Analyze statistics and their citations with per-occurrence tier classification."""
+    stat_matches = list(re.finditer(r'\d+\.?\d*%', content))
 
     # Inline citations: [text](url)
     inline_matches = re.findall(r'\[([^\]\n]{1,300})\]\((https?://[^)\n]{1,1000})\)', content)
@@ -804,23 +909,30 @@ def analyze_citations(content: str) -> dict[str, Any]:
     # Tier classification
     tier_counts = {1: 0, 2: 0, 3: 0}
     for _, url in citations_with_urls:
-        tier = _classify_source_tier(url)
+        tier = _classify_source_tier(url, extra_tier1)
         tier_counts[tier] += 1
 
-    # Sourced vs unsourced stats
+    # Sourced vs unsourced stats checked per occurrence within the enclosing paragraph.
     sourced_stats = 0
     unsourced_stats = 0
-    for stat_value in stat_patterns:
-        pos = content.find(stat_value)
-        if pos >= 0:
-            context = content[pos:pos + 200]
-            if re.search(r'\[[^\]\n]{1,300}\]\(https?://', context) or re.search(r'\([^)\n]{0,200}20\d{2}[^)\n]{0,200}\)', context):
-                sourced_stats += 1
-            else:
-                unsourced_stats += 1
+    for match in stat_matches:
+        start = match.start()
+        para_start = content.rfind('\n\n', 0, start)
+        para_start = 0 if para_start < 0 else para_start + 2
+        para_end = content.find('\n\n', start)
+        para_end = len(content) if para_end < 0 else para_end
+        ctx_start = max(para_start, start - 100)
+        ctx_end = min(para_end, start + 200)
+        context = content[ctx_start:ctx_end]
+        if re.search(r'\[[^\]\n]{1,300}\]\(https?://', context) or re.search(
+            r'\([^)\n]{0,200}20\d{2}[^)\n]{0,200}\)', context
+        ):
+            sourced_stats += 1
+        else:
+            unsourced_stats += 1
 
     return {
-        'total_statistics': len(stat_patterns),
+        'total_statistics': len(stat_matches),
         'sourced_statistics': sourced_stats,
         'unsourced_statistics': unsourced_stats,
         'inline_citations': len(citations_with_urls),
@@ -895,60 +1007,115 @@ def analyze_self_promotion(content: str, brand_name: str = '') -> dict[str, Any]
 # ---------------------------------------------------------------------------
 
 
+def _count_french_syllables(word: str) -> int:
+    """Count syllables in a French word with mute final -e/-es/-ent handling."""
+    cleaned = re.sub(r"[^a-zàâäæçéèêëîïôöœùûüÿ]", "", word.lower())
+    if not cleaned:
+        return 1
+    groups = re.findall(r"[aeiouyàâäæéèêëîïôöœùûüÿ]+", cleaned)
+    count = len(groups)
+    if count > 1 and (
+        cleaned.endswith("e")
+        or cleaned.endswith("es")
+        or (cleaned.endswith("ent") and len(cleaned) > 4)
+    ):
+        count -= 1
+    return max(1, count)
+
+
+def _count_syllables_for_mode(words: list[str], mode: str, vowels: str = "") -> float:
+    """Return mean syllables per word for the configured profile syllable_mode."""
+    if not words:
+        return 0.0
+    if mode in {"turkish_vowels", "cyrillic_vowels"}:
+        vowel_re = re.compile(f"[{re.escape(vowels)}]")
+        total = sum(max(1, len(vowel_re.findall(w.lower()))) for w in words) if mode == "cyrillic_vowels" else sum(
+            len(vowel_re.findall(w.lower())) for w in words
+        )
+        return total / len(words)
+    if mode == "french_mute_e":
+        return sum(_count_french_syllables(w) for w in words) / len(words)
+    if mode == "vowel_groups":
+        group_re = re.compile(f"[{re.escape(vowels or 'aeiou')}]+")
+        return sum(max(1, len(group_re.findall(w.lower()))) for w in words) / len(words)
+    return 0.0
+
+
 def analyze_readability(text: str, language: str = 'en') -> dict[str, Any]:
-    """Compute readability metrics using textstat if available, else estimate."""
+    """Compute readability metrics using the active language profile."""
     words = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", text, re.UNICODE)
     word_count = len(words)
     sentences = re.findall(r'[.!?]+', text)
     sentence_count = len(sentences) if sentences else 1
     avg_sentence_len = word_count / sentence_count
 
-    if LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])["readability_model"] == 'atesman':
-        vowel_count = sum(len(re.findall(r'[aeıioöuü]', word.lower())) for word in words)
-        mean_syllables = vowel_count / max(word_count, 1)
-        score = 198.825 - 40.175 * mean_syllables - 2.610 * avg_sentence_len
-        score = max(0.0, min(100.0, score))
-        return {
-            'reading_model': 'atesman',
+    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    rcfg = profile.get('readability', _BUILTIN_EN_PROFILE['readability'])
+    model = rcfg.get('model', profile.get('readability_model', 'flesch'))
+    label = rcfg.get('label', 'Flesch Reading Ease')
+    wpm = max(int(rcfg.get('wpm', 238)), 1)
+    target_range = [rcfg.get('good_min', 60), rcfg.get('good_max', 70)]
+    syllable_mode = rcfg.get('syllable_mode', 'english_textstat')
+
+    if model != 'flesch' and syllable_mode != 'english_textstat':
+        mean_syllables = _count_syllables_for_mode(words, syllable_mode, str(rcfg.get('vowels', '')))
+        a = float(rcfg.get('a', 206.835))
+        b = float(rcfg.get('b', 1.015))
+        c = float(rcfg.get('c', 84.6))
+        score = max(0.0, min(100.0, a - c * mean_syllables - b * avg_sentence_len))
+        out: dict[str, Any] = {
+            'reading_model': model,
+            'reading_model_label': label,
             'reading_ease': round(score, 1),
-            'atesman_reading_ease': round(score, 1),
-            'reading_time_minutes': round(word_count / 238, 1),
+            'reading_target_range': target_range,
+            'reading_time_minutes': round(word_count / wpm, 1),
             'avg_sentence_length': round(avg_sentence_len, 1),
             'mean_syllables_per_word': round(mean_syllables, 2),
             'estimated': False,
         }
+        compat_key = rcfg.get('compat_key')
+        if isinstance(compat_key, str) and compat_key:
+            out[compat_key] = round(score, 1)
+        return out
 
     if HAS_TEXTSTAT:
-        fre = textstat.flesch_reading_ease(text)
-        fkg = textstat.flesch_kincaid_grade(text)
-        fog = textstat.gunning_fog(text)
         try:
-            reading_time = round(textstat.reading_time(text, ms_per_char=14.69) / 60, 1)
+            fre = textstat.flesch_reading_ease(text)
+            fkg = textstat.flesch_kincaid_grade(text)
+            fog = textstat.gunning_fog(text)
+            try:
+                reading_time = round(textstat.reading_time(text, ms_per_char=14.69) / 60, 1)
+            except Exception:
+                reading_time = round(word_count / wpm, 1)
+            return {
+                'reading_model': 'flesch',
+                'reading_model_label': label,
+                'reading_ease': round(fre, 1),
+                'reading_target_range': target_range,
+                'flesch_reading_ease': round(fre, 1),
+                'flesch_kincaid_grade': round(fkg, 1),
+                'gunning_fog': round(fog, 1),
+                'reading_time_minutes': reading_time,
+                'avg_sentence_length': round(avg_sentence_len, 1),
+                'estimated': False,
+            }
         except Exception:
-            reading_time = round(word_count / 238, 1)
-        return {
-            'reading_model': 'flesch',
-            'reading_ease': round(fre, 1),
-            'flesch_reading_ease': round(fre, 1),
-            'flesch_kincaid_grade': round(fkg, 1),
-            'gunning_fog': round(fog, 1),
-            'reading_time_minutes': reading_time,
-            'avg_sentence_length': round(avg_sentence_len, 1),
-            'estimated': False,
-        }
-    else:
-        # Rough Flesch estimate: 206.835 - 1.015*(words/sentences) - 84.6*(syllables/words)
-        avg_word_len = len(text) / max(word_count, 1)
-        est_syllable_ratio = avg_word_len / 4.7  # crude approximation
-        fre = max(0, 206.835 - 1.015 * avg_sentence_len - 84.6 * est_syllable_ratio)
-        return {
-            'reading_model': 'flesch-estimate',
-            'reading_ease': round(fre, 1),
-            'flesch_reading_ease': round(fre, 1),
-            'reading_time_minutes': round(word_count / 238, 1),
-            'avg_sentence_length': round(avg_sentence_len, 1),
-            'estimated': True,
-        }
+            # Offline or missing nltk cmudict resource: fall through to built-in estimator.
+            pass
+    # Rough Flesch estimate: 206.835 - 1.015*(words/sentences) - 84.6*(syllables/words)
+    avg_word_len = len(text) / max(word_count, 1)
+    est_syllable_ratio = avg_word_len / 4.7  # crude approximation
+    fre = max(0, 206.835 - 1.015 * avg_sentence_len - 84.6 * est_syllable_ratio)
+    return {
+        'reading_model': 'flesch-estimate',
+        'reading_model_label': label,
+        'reading_ease': round(fre, 1),
+        'reading_target_range': target_range,
+        'flesch_reading_ease': round(fre, 1),
+        'reading_time_minutes': round(word_count / wpm, 1),
+        'avg_sentence_length': round(avg_sentence_len, 1),
+        'estimated': True,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1058,17 +1225,19 @@ def analyze_passive_voice(text: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def analyze_transition_words(text: str) -> dict[str, Any]:
+def analyze_transition_words(text: str, language: str = 'en') -> dict[str, Any]:
     """Measure percentage of sentences containing transition words."""
     sentences = re.split(r'(?<=[.!?])\s+', text)
     sentences = [s for s in sentences if len(s.split()) > 2]
     if not sentences:
         return {'transition_count': 0, 'total_sentences': 0, 'transition_pct': 0.0}
 
+    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    transitions = profile.get('transition_words', TRANSITION_WORDS)
     lower_sentences = [s.lower() for s in sentences]
     transition_count = 0
     for s in lower_sentences:
-        for tw in TRANSITION_WORDS:
+        for tw in transitions:
             if tw in s:
                 transition_count += 1
                 break  # count each sentence once
@@ -1173,9 +1342,9 @@ def analyze_schema(content: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def analyze_links(content: str) -> dict[str, Any]:
+def analyze_links(content: str, extra_tier1: tuple[str, ...] = ()) -> dict[str, Any]:
     """Analyze internal and external links, anchor quality, and tiers."""
-    # Internal links: relative paths (not starting with http or /)
+    # Internal links: relative paths (not starting with http or #)
     internal = re.findall(r'\[([^\]\n]{1,300})\]\((?!https?://|#)([^)\n]{1,1000})\)', content)
     # External links
     external = re.findall(r'\[([^\]\n]{1,300})\]\((https?://[^)\n]{1,1000})\)', content)
@@ -1186,7 +1355,7 @@ def analyze_links(content: str) -> dict[str, Any]:
     # Tier classification for external links
     tier_counts = {1: 0, 2: 0, 3: 0}
     for _, url in external:
-        tier = _classify_source_tier(url)
+        tier = _classify_source_tier(url, extra_tier1)
         tier_counts[tier] += 1
 
     return {
@@ -1203,18 +1372,45 @@ def analyze_links(content: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+_TAG_PATTERNS = (
+    ('original_data_tag', re.compile(r'(?:\[|<!--\s*)ORIGINAL DATA(?:\]|(?:\s*:[^>\n]{0,200})?-->)', re.IGNORECASE)),
+    ('personal_experience_tag', re.compile(r'(?:\[|<!--\s*)PERSONAL EXPERIENCE(?:\]|(?:\s*:[^>\n]{0,200})?-->)', re.IGNORECASE)),
+    ('unique_insight_tag', re.compile(r'(?:\[|<!--\s*)UNIQUE INSIGHT(?:\]|(?:\s*:[^>\n]{0,200})?-->)', re.IGNORECASE)),
+)
+
+
+def _tag_has_substance(paragraphs: list[str], idx: int, methodology_patterns: tuple[str, ...] | list[str]) -> bool:
+    """Require an originality marker to sit beside actual data, citations, tables, or method."""
+    window_parts = [paragraphs[idx]]
+    if idx + 1 < len(paragraphs):
+        window_parts.append(paragraphs[idx + 1])
+    cleaned = re.sub(
+        r'(?:\[|<!--\s*)(?:ORIGINAL DATA|PERSONAL EXPERIENCE|UNIQUE INSIGHT)(?:\]|(?:\s*:[^>\n]{0,200})?-->)',
+        '',
+        '\n'.join(window_parts),
+        flags=re.IGNORECASE,
+    )
+    if re.search(r'\d|https?://|\[[^\]\n]{1,300}\]\([^)\n]{1,1000}\)|^\|.+\|$', cleaned, re.MULTILINE):
+        return True
+    return any(re.search(p, cleaned, re.IGNORECASE) for p in methodology_patterns)
+
+
 def analyze_originality(content: str, language: str = 'en') -> dict[str, Any]:
-    """Detect distinctive evidence and first-hand claims without inferring truth."""
+    """Detect distinctive evidence and first-hand claims without rewarding empty tags."""
     markers: list[str] = []
-
-    if re.search(r'(?:\[|<!--\s*)ORIGINAL DATA(?:\]|(?:\s*:.*)?-->)', content, re.IGNORECASE):
-        markers.append('original_data_tag')
-    if re.search(r'(?:\[|<!--\s*)PERSONAL EXPERIENCE(?:\]|(?:\s*:.*)?-->)', content, re.IGNORECASE):
-        markers.append('personal_experience_tag')
-    if re.search(r'(?:\[|<!--\s*)UNIQUE INSIGHT(?:\]|(?:\s*:.*)?-->)', content, re.IGNORECASE):
-        markers.append('unique_insight_tag')
-
+    substantiated_tags: set[str] = set()
     profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    methodology_patterns = profile['methodology_patterns']
+    paragraphs = [p for p in re.split(r'\n\s*\n', content) if p.strip()]
+
+    for tag_name, pattern in _TAG_PATTERNS:
+        if pattern.search(content):
+            markers.append(tag_name)
+            for idx, para in enumerate(paragraphs):
+                if pattern.search(para) and _tag_has_substance(paragraphs, idx, methodology_patterns):
+                    substantiated_tags.add(tag_name)
+                    break
+
     first_person_patterns = profile['first_person_patterns']
     first_person_count = 0
     for pattern in first_person_patterns:
@@ -1222,26 +1418,18 @@ def analyze_originality(content: str, language: str = 'en') -> dict[str, Any]:
     if first_person_count > 0:
         markers.append('first_person_experience')
 
-    methodology_patterns = profile['methodology_patterns']
     methodology_count = sum(
         len(re.findall(pattern, content, re.IGNORECASE))
         for pattern in methodology_patterns
     )
-    evidence_marker_count = sum(
-        1 for marker in markers
-        if marker in {'original_data_tag', 'personal_experience_tag', 'unique_insight_tag'}
-    )
+    evidence_marker_count = len(substantiated_tags)
     unsupported_experience_claims = 0
-    for paragraph in re.split(r'\n\s*\n', content):
+    for paragraph in paragraphs:
         has_claim = any(re.search(pattern, paragraph, re.IGNORECASE)
                         for pattern in first_person_patterns)
         has_method = any(re.search(pattern, paragraph, re.IGNORECASE)
                          for pattern in methodology_patterns)
-        has_support = bool(re.search(
-            r'(?:ORIGINAL DATA|PERSONAL EXPERIENCE|UNIQUE INSIGHT|\d|https?://)',
-            paragraph,
-            re.IGNORECASE,
-        ))
+        has_support = bool(re.search(r'(?:\d|https?://)', paragraph, re.IGNORECASE))
         if has_claim and not (has_method or has_support):
             unsupported_experience_claims += 1
 
@@ -1260,20 +1448,15 @@ def analyze_originality(content: str, language: str = 'en') -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def analyze_engagement(content: str) -> dict[str, Any]:
-    """Detect questions in body text, examples, call-to-action patterns."""
-    # Questions in body (not in headings)
+def analyze_engagement(content: str, language: str = 'en') -> dict[str, Any]:
+    """Detect questions in body text and concrete localized example markers."""
     body_lines = [line for line in content.split('\n') if not line.strip().startswith('#')]
     body_text = '\n'.join(body_lines)
     questions_in_text = len(re.findall(r'[^#]\?', body_text))
 
-    # Example markers
-    example_patterns = [
-        r'(?i)\bfor example\b', r'(?i)\bfor instance\b', r'(?i)\bsuch as\b',
-        r'(?i)\bconsider\b', r'(?i)\blet\'s say\b', r'(?i)\bimagine\b',
-        r'(?i)\bhere\'s (?:an|a) example\b',
-    ]
-    example_count = sum(len(re.findall(p, content)) for p in example_patterns)
+    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    example_patterns = profile.get('example_patterns', _BUILTIN_EN_PROFILE['example_patterns'])
+    example_count = sum(len(re.findall(p, content, re.IGNORECASE)) for p in example_patterns)
 
     return {
         'questions_in_text': questions_in_text,
@@ -1290,6 +1473,11 @@ def analyze_ai_citation_readiness(content: str, headings_info: dict[str, Any],
                                   faq_info: dict[str, Any],
                                   language: str = 'en') -> dict[str, Any]:
     """Assess evidence-backed reuse readiness without fixed passage lengths."""
+    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    verbs = profile.get('entity_definition_verbs', _BUILTIN_EN_PROFILE['entity_definition_verbs'])
+    verb_alt = '|'.join(re.escape(v) for v in verbs) if verbs else 'is|are|refers to|means'
+    entity_def_re = re.compile(rf'\*\*[^*\n]{{1,120}}\*\*\s*(?:{verb_alt})\b', re.IGNORECASE)
+
     section_pattern = re.compile(
         r'^##\s+(.+?)\s*$\n(.*?)(?=^##\s+|\Z)',
         re.MULTILINE | re.DOTALL,
@@ -1299,20 +1487,13 @@ def analyze_ai_citation_readiness(content: str, headings_info: dict[str, Any],
     self_contained_sections = 0
     for heading, section in sections:
         has_source = bool(re.search(r'\[[^\]\n]{1,300}\]\(https?://[^)\n]{1,1000}\)', section))
-        has_evidence_marker = bool(re.search(
-            r'(?:ORIGINAL DATA|PERSONAL EXPERIENCE|UNIQUE INSIGHT)',
-            section,
-            re.IGNORECASE,
-        ))
-        has_definition = bool(re.search(
-            r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan)',
-            section,
-            re.IGNORECASE,
-        ))
+        has_definition = bool(entity_def_re.search(section))
         has_specific_support = bool(re.search(r'\b\d+(?:\.\d+)?%?\b', section))
-        if has_source or has_evidence_marker:
+        has_method = any(re.search(p, section, re.IGNORECASE) for p in profile['methodology_patterns'])
+        has_substantiated_evidence = has_source or (has_method and has_specific_support)
+        if has_substantiated_evidence:
             evidence_backed_sections += 1
-        if section.strip() and (has_source or has_evidence_marker or has_definition) and (
+        if section.strip() and (has_substantiated_evidence or has_definition) and (
             has_specific_support or has_definition
         ):
             self_contained_sections += 1
@@ -1322,41 +1503,31 @@ def analyze_ai_citation_readiness(content: str, headings_info: dict[str, Any],
     lines = content.split('\n')
     for i, line in enumerate(lines):
         if re.match(r'^#{2,4}\s+.+\?', line):
-            # Check if next non-empty line starts with a direct statement
             for j in range(i + 1, min(i + 5, len(lines))):
                 if lines[j].strip():
                     if not lines[j].strip().startswith('#'):
                         qa_pairs += 1
                     break
 
-    # Entity clarity: detect defined terms (bold terms followed by explanations)
-    entity_definitions = len(re.findall(
-        r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan)',
-        content,
-    ))
+    entity_definitions = len(entity_def_re.findall(content))
 
-    # Extraction-friendly structures
-    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
     summary_pattern = '|'.join(profile['summary_labels'])
     has_tldr = bool(re.search(rf'(?i)(?:{summary_pattern})', content))
     table_count = len(re.findall(r'^\|.+\|$', content, re.MULTILINE))
     list_count = len(re.findall(r'^[\s]*[-*+]\s', content, re.MULTILINE))
 
-    # AI crawler accessibility: inspect actual meta / robots directives only.
     has_robots_meta = bool(re.search(
         r'(?is)<meta[^>]+name=["\']robots["\'][^>]+content=["\'][^"\']*(?:noindex|noai)[^"\']*["\']',
         content,
     ))
     intro = re.split(r'^##\s+', content, maxsplit=1, flags=re.MULTILINE)[0]
-    purpose_statement = bool(re.search(r'[A-Za-z]{3,}', intro))
+    purpose_statement = bool(re.search(r'[^\W\d_]{3,}', intro, re.UNICODE))
     relevant_media_count = (
         len(re.findall(r'!\[[^\]\n]{1,300}\]\([^)\n]{1,1000}\)', content))
         + len(re.findall(r'<(?:img|figure|svg)\b', content, re.IGNORECASE))
     )
 
     return {
-        # Compatibility alias: now counts evidence-backed, self-contained
-        # sections rather than passages in a prescribed word-count band.
         'citable_passages': self_contained_sections,
         'self_contained_sections': self_contained_sections,
         'evidence_backed_sections': evidence_backed_sections,
@@ -1432,12 +1603,14 @@ _TOPIC_STOPWORDS = {
 }
 
 
-def _topic_terms(value: str) -> set[str]:
-    """Return normalized topic terms for purpose-consistency checks."""
+def _topic_terms(value: str, language: str = 'en') -> set[str]:
+    """Return normalized Unicode topic terms for purpose-consistency checks."""
+    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    stops = _TOPIC_STOPWORDS | set(profile.get('topic_stopwords', ()))
     return {
         token
-        for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9'-]*", value.lower())
-        if token not in _TOPIC_STOPWORDS and not token.isdigit()
+        for token in re.findall(r"[^\W\d_][\w'-]*", value.lower(), re.UNICODE)
+        if token not in stops and len(token) >= 2
     }
 
 
@@ -1506,30 +1679,28 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
     cq += depth_score
     cq_breakdown['depth'] = depth_score
 
-    # Readability: 7 pts
-    # Default band: Flesch Ease 60-70 (Grade 7-8)
-    # Persona bands: Consumer 60-80, Professional 50-60, Technical 30-50
+    # Readability: 7 pts (calibrated per language profile)
     readability = analysis['readability']
     reading_ease = readability.get(
         'reading_ease', readability.get('flesch_reading_ease', 50)
     )
-    reading_model = readability.get('reading_model', 'flesch')
-    if reading_model == 'atesman' and 50 <= reading_ease <= 69:
+    language = analysis.get('language', 'en')
+    profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
+    rcfg = profile.get('readability', _BUILTIN_EN_PROFILE['readability'])
+    good_min, good_max = rcfg.get('good_min', 60), rcfg.get('good_max', 70)
+    ok_min, ok_max = rcfg.get('ok_min', 55), rcfg.get('ok_max', 75)
+    pass_min, pass_max = rcfg.get('pass_min', 45), rcfg.get('pass_max', 80)
+    read_label = readability.get('reading_model_label', rcfg.get('label', 'Flesch Reading Ease'))
+    if good_min <= reading_ease <= good_max:
         read_score = 7
-    elif reading_model == 'atesman' and 30 <= reading_ease <= 89:
+    elif ok_min <= reading_ease <= ok_max:
         read_score = 5
-    elif reading_model == 'atesman' and 0 <= reading_ease <= 100:
-        read_score = 3
-    elif 60 <= reading_ease <= 70:
-        read_score = 7
-    elif 55 <= reading_ease <= 75:
-        read_score = 5
-    elif 45 <= reading_ease <= 80:
+    elif pass_min <= reading_ease <= pass_max:
         read_score = 3
     else:
         read_score = 1
         issues.append({'category': 'content', 'severity': 'medium',
-                       'issue': f'Flesch reading ease ({reading_ease}) outside acceptable range (55-75)'})
+                       'issue': f'{read_label} ({reading_ease}) outside acceptable range ({ok_min}-{ok_max})'})
     cq += read_score
     cq_breakdown['readability'] = read_score
 
@@ -1631,9 +1802,9 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
     title_score = 0
     body = analysis.get('_body_text', '')
     heading_text = ' '.join(h['text'] for h in headings['headings'])
-    title_terms = _topic_terms(title)
-    body_terms = _topic_terms(body)
-    heading_terms = _topic_terms(heading_text)
+    title_terms = _topic_terms(title, language)
+    body_terms = _topic_terms(body, language)
+    heading_terms = _topic_terms(heading_text, language)
     if title:
         title_score += 1
         if title.strip().lower() not in {'home', 'blog', 'post', 'untitled'}:
@@ -1666,14 +1837,21 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
     seo += heading_score
     seo_breakdown['headings'] = heading_score
 
-    # Semantic topic consistency: 4 pts. Keep the compatibility field name,
-    # but ignore exact-match placement quotas.
+    # Semantic topic consistency: 4 pts. Uses multi-term topic coverage across
+    # headings, description, and body rather than repeating a 1-term title check.
+    desc_raw = fm.get('description', fm.get('meta_description', ''))
+    desc_terms_for_kw = _topic_terms(desc_raw, language) if desc_raw else set()
     keyword_score = 0
-    if title_terms & body_terms:
+    title_body_overlap = title_terms & body_terms
+    if len(title_body_overlap) >= min(2, len(title_terms)) and title_body_overlap:
         keyword_score += 2
-    if title_terms & heading_terms:
+    elif title_body_overlap:
         keyword_score += 1
     if heading_terms & body_terms:
+        keyword_score += 1
+    if desc_terms_for_kw & body_terms:
+        keyword_score += 1
+    elif not desc_raw and (title_terms & heading_terms):
         keyword_score += 1
     keyword_score = min(keyword_score, 4)
     seo += keyword_score
@@ -1702,7 +1880,7 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
     meta_score = 0
     if desc:
         meta_score += 1
-        desc_terms = _topic_terms(desc)
+        desc_terms = _topic_terms(desc, language)
         if desc_terms & (title_terms | heading_terms):
             meta_score += 1
         if desc_terms & body_terms:
@@ -1723,13 +1901,14 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
     seo += ext_score
     seo_breakdown['external_linking'] = ext_score
 
-    # URL structure: 3 pts (from frontmatter slug)
+    # URL structure: 3 pts (accepts valid hyphenated or single-word slugs)
     slug = fm.get('slug', fm.get('url', ''))
     url_score = 0
     if slug:
+        normalized_slug = slug.strip().rstrip('/')
         if len(slug) <= 60:
             url_score += 1
-        if '-' in slug and ' ' not in slug:
+        if normalized_slug and re.fullmatch(r'/?[a-z0-9]+(?:[-/][a-z0-9]+)*', normalized_slug.lower()):
             url_score += 1
         if not re.search(r'\d{8,}', slug):  # No long numeric strings
             url_score += 1
@@ -1827,7 +2006,7 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
     tech = 0
     tech_breakdown: dict[str, Any] = {}
 
-    # Schema markup (JSON-LD): 4 pts
+    # Schema markup (JSON-LD): 4 pts (requires real parsed JSON-LD, never prose mentions)
     schema = analysis['schema']
     schema_score = 0
     if schema['has_blogposting']:
@@ -1836,10 +2015,6 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
         schema_score += 1
     if schema.get('has_organization') or schema.get('has_breadcrumblist'):
         schema_score += 1
-    if schema['schema_count'] == 0:
-        # Check if there are any schema signals at all
-        if re.search(r'(?i)json-ld|structured.?data|schema\.org', analysis.get('_raw_content', '')):
-            schema_score = 1
     schema_score = min(schema_score, 4)
     if schema_score == 0:
         issues.append({'category': 'technical', 'severity': 'medium',
@@ -2053,7 +2228,12 @@ def calculate_score(analysis: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def analyze_file(file_path: str) -> dict[str, Any]:
+def analyze_file(
+    file_path: str,
+    *,
+    lang_override: str | None = None,
+    primary_source_domains: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
     """Analyze a single blog file with all analyzers."""
     path = Path(file_path)
     if not path.exists():
@@ -2068,7 +2248,11 @@ def analyze_file(file_path: str) -> dict[str, Any]:
     else:
         frontmatter = extract_frontmatter(content)
         body = strip_frontmatter(content)
-    language = _detect_language(frontmatter, body)
+    try:
+        language = _detect_language(frontmatter, body, lang_override=lang_override)
+        extra_tier1 = _resolve_primary_source_domains(primary_source_domains)
+    except ValueError as exc:
+        return {'error': f'Could not analyze {file_path}: {exc}'}
 
     # Strip markdown formatting for plain-text analysis
     plain_text = _plain_text_for_analysis(body)
@@ -2100,7 +2284,7 @@ def analyze_file(file_path: str) -> dict[str, Any]:
         'paragraphs': analyze_paragraphs(body),
         'images': analyze_images(content),
         'charts': analyze_charts(content),
-        'citations': analyze_citations(body),
+        'citations': analyze_citations(body, extra_tier1=extra_tier1),
         'faq': faq_info,
         'freshness': analyze_freshness(frontmatter),
         'self_promotion': analyze_self_promotion(body),
@@ -2108,12 +2292,12 @@ def analyze_file(file_path: str) -> dict[str, Any]:
         'sentences': sentences_info,
         'ai_signals': analyze_ai_signals(plain_text, sentences_info),
         'passive_voice': analyze_passive_voice(plain_text),
-        'transition_words': analyze_transition_words(plain_text),
+        'transition_words': analyze_transition_words(plain_text, language),
         'ai_trigger_words': analyze_ai_trigger_words(plain_text),
         'schema': analyze_schema(content),
-        'links': analyze_links(body),
+        'links': analyze_links(body, extra_tier1=extra_tier1),
         'originality': analyze_originality(body, language),
-        'engagement': analyze_engagement(body),
+        'engagement': analyze_engagement(body, language),
         'ai_citation_readiness': ai_citation_readiness,
         'social_meta': analyze_social_meta(content, frontmatter),
         'structured_data': analyze_structured_data(body),
@@ -2189,7 +2373,14 @@ def _format_markdown(result: dict[str, Any]) -> str:
     ai_triggers = result.get('ai_trigger_words', {})
     sents = result.get('sentences', {})
     lines.append('### Readability')
-    lines.append(f'- Flesch Reading Ease: {read.get("flesch_reading_ease", "N/A")} (target: 60-70)')
+    read_label = read.get('reading_model_label', 'Flesch Reading Ease')
+    read_value = read.get('reading_ease', read.get('flesch_reading_ease', 'N/A'))
+    target_band = read.get('reading_target_range')
+    if isinstance(target_band, list) and len(target_band) == 2:
+        target_str = f'{target_band[0]}-{target_band[1]}'
+    else:
+        target_str = '60-70'
+    lines.append(f'- {read_label}: {read_value} (target: {target_str})')
     if read.get('flesch_kincaid_grade'):
         lines.append(f'- Flesch-Kincaid Grade: {read.get("flesch_kincaid_grade")} (target: 7-8)')
     lines.append(f'- Reading time: {read.get("reading_time_minutes", "N/A")} minutes')
@@ -2339,7 +2530,13 @@ def _format_category_detail(result: dict[str, Any], category: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _process_batch(directory: Path, sort_key: str = 'score') -> dict[str, Any]:
+def _process_batch(
+    directory: Path,
+    sort_key: str = 'score',
+    *,
+    lang_override: str | None = None,
+    primary_source_domains: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
     """Recursively analyze blog files while excluding generated trees."""
     results: list[dict[str, Any]] = []
     root = directory.resolve()
@@ -2372,7 +2569,14 @@ def _process_batch(directory: Path, sort_key: str = 'score') -> dict[str, Any]:
         # One malformed file must not abort the whole batch; report its error
         # in that file's own result and keep going.
         try:
-            results.append(analyze_file(str(path)))
+            if lang_override is None and not primary_source_domains:
+                results.append(analyze_file(str(path)))
+            else:
+                results.append(analyze_file(
+                    str(path),
+                    lang_override=lang_override,
+                    primary_source_domains=primary_source_domains,
+                ))
         except Exception as exc:  # noqa: BLE001 - untrusted input, isolate per file
             results.append({'file': str(path), 'error': f'Could not analyze {path}: {type(exc).__name__}: {exc}'})
 
@@ -2405,10 +2609,29 @@ def main(args: argparse.Namespace) -> None:
     category = getattr(args, 'category', None)
     fix_mode = getattr(args, 'fix', False)
     sort_key = getattr(args, 'sort', 'score')
+    lang_override = getattr(args, 'lang', None)
+    primary_source_domains = getattr(args, 'primary_source_domain', None)
+
+    try:
+        if lang_override is not None:
+            _detect_language({}, '', lang_override=lang_override)
+        _resolve_primary_source_domains(primary_source_domains)
+    except ValueError as exc:
+        error = {'error': str(exc)}
+        if fmt == 'json':
+            print(json.dumps(error, indent=2))
+        else:
+            print(f"ERROR: {error['error']}", file=sys.stderr)
+        sys.exit(1)
 
     # Batch mode
     if path.is_dir() and getattr(args, 'batch', False):
-        batch_result = _process_batch(path, sort_key)
+        batch_result = _process_batch(
+            path,
+            sort_key,
+            lang_override=lang_override,
+            primary_source_domains=primary_source_domains,
+        )
 
         if fmt == 'markdown':
             for r in batch_result['results']:
@@ -2436,7 +2659,11 @@ def main(args: argparse.Namespace) -> None:
             print(f"ERROR: {error['error']}")
         sys.exit(1)
 
-    result = analyze_file(str(path))
+    result = analyze_file(
+        str(path),
+        lang_override=lang_override,
+        primary_source_domains=primary_source_domains,
+    )
 
     # Category detail mode
     if category:
@@ -2511,6 +2738,10 @@ Optional dependencies (graceful degradation):
                              '(content, seo, eeat, technical, ai)')
     parser.add_argument('--fix', action='store_true',
                         help='Output prioritized list of specific fixes')
+    parser.add_argument('--lang',
+                        help='Force language profile (en, id, tr, fr, es, pt, ru, uk)')
+    parser.add_argument('--primary-source-domain', action='append', default=[],
+                        help='Opt-in Tier 1 primary source domain (repeatable; FQDN required)')
 
     args = parser.parse_args()
 

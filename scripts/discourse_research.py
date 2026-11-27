@@ -152,7 +152,7 @@ def _read_safely(path: Path, max_bytes: int, label: str) -> str:
     (FIFOs/devices/sockets), oversize inputs (DoS).
     Returns decoded UTF-8 string. Caller must catch ValueError / FileNotFoundError.
     """
-    flags = os.O_RDONLY
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     else:  # Windows: do best-effort symlink check first (TOCTOU residual)

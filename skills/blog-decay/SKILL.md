@@ -122,8 +122,12 @@ business value:
 | --- | --- |
 | refresh/update content | The page still has demand and likely needs freshness, title, internal link, or section updates. |
 | investigate query shift | Clicks fell while impressions held up, suggesting CTR, rank, SERP, or query mix changes. |
-| consolidate/redirect | The page dropped out or the loss is severe enough that merging into a stronger URL may recover value faster. |
-| prune | The page had very low prior demand and may not justify rewrite effort. |
+| consolidate/redirect | The page dropped out or the loss is severe enough that merging into a stronger URL via permanent `301`/`308` redirect (no chains) may recover value faster. |
+| prune | Last resort only when content truly cannot be salvaged (return `404`/`410`; do not use Search Console Removals for routine pruning). |
+
+Follow "Content Update and Pruning Lifecycle" in
+`${CLAUDE_SKILL_DIR}/../blog/references/google-landscape-2026.md` before changing
+dates, URLs, redirects, or deleting pages.
 
 ## Cross-references
 

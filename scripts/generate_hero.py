@@ -483,7 +483,10 @@ def _hero_problem(path: Path) -> Optional[str]:
     if info.st_size == 0:
         return "empty file"
     try:
-        fd = os.open(str(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(
+            str(path),
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
+        )
         with os.fdopen(fd, "rb") as f:
             dims = _DIMENSION_READERS[fmt](f)
     except OSError as e:

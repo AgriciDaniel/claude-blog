@@ -46,6 +46,14 @@ def pytest_runtest_makereport(item, call):
         )
 
 
+@pytest.fixture(autouse=True)
+def _isolate_review_state_dir(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Keep test runs from polluting ~/.cache/claude-blog/review-nonces/."""
+    if not os.environ.get("CLAUDE_BLOG_REVIEW_STATE_DIR"):
+        state_dir = tmp_path_factory.mktemp("review-state")
+        monkeypatch.setenv("CLAUDE_BLOG_REVIEW_STATE_DIR", str(state_dir))
+
+
 @pytest.fixture
 def sample_blog_post():
     """A minimal blog post with frontmatter and content."""

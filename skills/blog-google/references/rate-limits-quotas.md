@@ -12,8 +12,8 @@
 | CrUX History API | 150 QPM (shared with CrUX) | Unlimited | Free | API Key | Per project |
 | Indexing API | 380 RPM total, 180 read/min | 200 publish/day | Free | Service Account | Per project |
 | GA4 Data API | 10 concurrent (50 for 360) | 200,000 Core Tokens/day (std); 2M (360) | Free | Service Account | Per property/project |
-| YouTube Data API v3 |: | `search.list`: 100 calls/day at 1 unit per call (own bucket); other endpoints 10,000 units/day combined | Free | API Key | Per project |
-| Cloud Natural Language API |: | 5,000 units/month free tier | Paid after free tier | API Key | Per project |
+| YouTube Data API v3 | - | `search.list`: 100 calls/day at 1 unit per call (own bucket); other endpoints 10,000 units/day combined | Free | API Key | Per project |
+| Cloud Natural Language API | - | 5,000 units/month free tier | Paid after free tier | API Key | Per project |
 | Google Ads API | Account dependent | Account dependent | Free API access | OAuth + developer token | Per developer token and account |
 
 Sources: https://developers.google.com/webmaster-tools/limits and https://developers.google.com/youtube/v3/determine_quota_cost (read 2026-10-12). The Search Analytics minute and day limits sit at different scopes: 1,200 QPM applies per site and per user, while 30M QPD (and 40,000 QPM) applies per project. Do not read them as one per-site figure.

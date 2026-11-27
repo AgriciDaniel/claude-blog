@@ -258,9 +258,24 @@ def request_with_retries(method: str, url: str, max_attempts: int = 5, **kwargs)
         raise RuntimeError(f"requests library required. {setup_hint()}")
 
     retry_statuses = {429, 500, 502, 503, 504}
+    idempotent = method.upper() in {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}
     last_response = None
     for attempt in range(max_attempts):
-        response = requests.request(method, url, **kwargs)
+        try:
+            response = requests.request(method, url, **kwargs)
+        except (requests.exceptions.SSLError, requests.exceptions.ProxyError):
+            raise
+        except requests.exceptions.ConnectTimeout:
+            if attempt == max_attempts - 1:
+                raise
+            time.sleep(_retry_delay({}, attempt))
+            continue
+        except (requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
+            # Avoid duplicating non-idempotent/billed POST requests after the server may have accepted them.
+            if not idempotent or attempt == max_attempts - 1:
+                raise
+            time.sleep(_retry_delay({}, attempt))
+            continue
         last_response = response
         if response.status_code not in retry_statuses:
             return response

@@ -524,7 +524,10 @@ def _read_md_bytes_safely(path: Path) -> bytes:
         # O_NOFOLLOW is missing on Windows; refuse symlinks with an lstat check there.
         if path.is_symlink():
             raise ValueError(f"refusing to follow symlink: {path}")
-        fd = os.open(str(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(
+            str(path),
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
+        )
     except OSError as e:
         if e.errno in (errno.ELOOP, errno.EMLINK):
             raise ValueError(f"refusing to follow symlink: {path}")
@@ -535,7 +538,15 @@ def _read_md_bytes_safely(path: Path) -> bytes:
             raise ValueError(f"not a regular file: {path}")
         if st.st_size > MAX_MD_BYTES:
             raise ValueError(f"source markdown exceeds {MAX_MD_BYTES} bytes")
-        data = os.read(fd, MAX_MD_BYTES + 1)
+        chunks: list[bytes] = []
+        total = 0
+        while total <= MAX_MD_BYTES:
+            chunk = os.read(fd, min(65536, MAX_MD_BYTES + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        data = b"".join(chunks)
     finally:
         os.close(fd)
     if len(data) > MAX_MD_BYTES:
@@ -639,7 +650,7 @@ def _atomic_write_text(path: Path, content: str, root: Path) -> Path:
     )
     temp_path = Path(temp_name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
@@ -808,8 +819,8 @@ def _render_html(md_path: Path, out_dir: Path, hero_filename: str) -> Path:
         word_count=word_count,
         kicker_escaped=_safe_attr(fm.get("kicker") or (fm.get("tags")[0].title() if isinstance(fm.get("tags"), list) and fm.get("tags") else "Article")),
         hero_filename=_safe_attr(hero_filename),
-        body_html=BODY_START_MARKER + body_html + BODY_END_MARKER,
-        body_sha256=hashlib.sha256(body_html.encode("utf-8")).hexdigest(),
+        body_html=BODY_START_MARKER + body_html.replace("\r\n", "\n") + BODY_END_MARKER,
+        body_sha256=hashlib.sha256(body_html.replace("\r\n", "\n").encode("utf-8")).hexdigest(),
         site_url_or_dash=_safe_attr(site_url or "#"),
         json_ld=_build_json_ld(fm, word_count, og_image),
         css=CSS,

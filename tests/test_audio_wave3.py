@@ -94,7 +94,7 @@ def test_legacy_aliases_still_work_and_warn_with_the_shutdown_date(generator, cl
     code, out, err = run_main(generator, ["--text", "hello", "--model", alias, "--dry-run", "--json"], monkeypatch, capsys)
     assert code == 0
     assert json.loads(out)["status"] == "dry_run"
-    assert "2026-11-17" in err and alias in err and "deprecated" in err
+    assert "2026-12-18" in err and alias in err and "deprecated" in err
     assert generator.MODELS[alias] in err
 
 
@@ -105,10 +105,10 @@ def test_stable_38_aliases_do_not_warn(generator, clean_env, monkeypatch, capsys
 
 
 def test_deprecation_text_changes_after_the_shutdown_date(generator):
-    before = generator.deprecation_warning("flash", datetime(2026, 10, 12, tzinfo=timezone.utc))
-    after = generator.deprecation_warning("flash", datetime(2026, 11, 18, tzinfo=timezone.utc))
-    assert "is scheduled to shut down on 2026-11-17" in before
-    assert "was scheduled to shut down on 2026-11-17" in after and "may no longer work" in after
+    before = generator.deprecation_warning("flash", datetime(2026, 11, 27, tzinfo=timezone.utc))
+    after = generator.deprecation_warning("flash", datetime(2026, 12, 19, tzinfo=timezone.utc))
+    assert "is scheduled to shut down on 2026-12-18" in before
+    assert "was scheduled to shut down on 2026-12-18" in after and "may no longer work" in after
     assert generator.deprecation_warning("flash38") is None
 
 
@@ -116,14 +116,23 @@ def test_deprecation_text_changes_after_the_shutdown_date(generator):
 def test_either_api_key_variable_is_accepted(generator, clean_env, env_name, monkeypatch, capsys):
     fake = FakeGenai(monkeypatch, "boom")
     monkeypatch.setenv(env_name, FAKE_KEY)
-    code, out, err = run_main(generator, ["--text", "hello", "--json"], monkeypatch, capsys)
+    code, out, err = run_main(generator, ["--text", "hello", "--allow-paid", "--json"], monkeypatch, capsys)
     assert code == 1
     assert fake.clients == [FAKE_KEY], "the SDK client must be created from the environment key"
     assert fake.calls == 1, "the default model must reach the Interactions API call"
 
 
-def test_missing_key_message_names_both_variables(generator, clean_env, monkeypatch, capsys):
+def test_live_call_refused_without_allow_paid(generator, clean_env, monkeypatch, capsys):
+    fake = FakeGenai(monkeypatch, "boom")
+    monkeypatch.setenv("GOOGLE_AI_API_KEY", FAKE_KEY)
     code, out, err = run_main(generator, ["--text", "hello", "--json"], monkeypatch, capsys)
+    assert code == 1
+    assert fake.calls == 0
+    assert "--allow-paid" in json.loads(out)["error"]
+
+
+def test_missing_key_message_names_both_variables(generator, clean_env, monkeypatch, capsys):
+    code, out, err = run_main(generator, ["--text", "hello", "--allow-paid", "--json"], monkeypatch, capsys)
     assert code == 1
     message = json.loads(out)["error"]
     assert "GOOGLE_AI_API_KEY" in message and "GEMINI_API_KEY" in message
@@ -145,7 +154,7 @@ def test_forced_sdk_error_never_prints_the_key(generator, clean_env, key, as_jso
     )
     FakeGenai(monkeypatch, message)
     monkeypatch.setenv("GEMINI_API_KEY", key)
-    argv = ["--text", "hello", "--model", "flash38"] + (["--json"] if as_json else [])
+    argv = ["--text", "hello", "--model", "flash38", "--allow-paid"] + (["--json"] if as_json else [])
     code, out, err = run_main(generator, argv, monkeypatch, capsys)
     assert code == 1
     assert key not in out and key not in err
@@ -176,7 +185,7 @@ def test_runs_over_the_chunk_cap_are_refused_before_any_api_call(generator, clea
     monkeypatch.setenv("GOOGLE_AI_API_KEY", FAKE_KEY)
     text = big_text(60)
     assert len(generator.split_text_for_tts(text)) > generator.DEFAULT_MAX_CHUNKS
-    code, out, err = run_main(generator, ["--text", text, "--json"], monkeypatch, capsys)
+    code, out, err = run_main(generator, ["--text", text, "--allow-paid", "--json"], monkeypatch, capsys)
     assert code == 1
     data = json.loads(out)
     assert "billed API calls" in data["error"] and "--max-chunks" in data["error"]
@@ -189,7 +198,7 @@ def test_raising_max_chunks_allows_the_run_to_start(generator, clean_env, monkey
     monkeypatch.setenv("GOOGLE_AI_API_KEY", FAKE_KEY)
     text = big_text(60)
     count = len(generator.split_text_for_tts(text))
-    code, out, err = run_main(generator, ["--text", text, "--json", "--max-chunks", str(count)], monkeypatch, capsys)
+    code, out, err = run_main(generator, ["--text", text, "--allow-paid", "--json", "--max-chunks", str(count)], monkeypatch, capsys)
     assert code == 1 and "Gemini TTS API error" in json.loads(out)["error"]
     assert fake.clients == [FAKE_KEY] and fake.calls == 1
 

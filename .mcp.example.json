@@ -1,5 +1,5 @@
 {
-  "_comment": "Template for project-local .mcp.json. Copy to .mcp.json (gitignored) and set GOOGLE_AI_API_KEY in your shell env. NEVER commit a literal API key.",
+  "_comment": "Legacy template for project-local .mcp.json. Note: @ycse/nanobanana-mcp@1.1.1 only accepts Gemini preview image models shut down on 2026-06-25; use scripts/generate_hero.py --allow-paid with GOOGLE_AI_API_KEY in your shell env for active Gemini image generation. NEVER commit a literal API key.",
   "mcpServers": {
     "nanobanana-mcp": {
       "command": "npx",

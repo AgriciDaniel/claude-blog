@@ -498,6 +498,9 @@ def build_inventory(source: Path) -> tuple[dict[PurePosixPath, Incoming], list[s
     ledger = source / "data/google-updates.json"
     if ledger.is_file():
         add_file(incoming, ledger, "skills/blog/data/google-updates.json")
+    lang_profiles = source / "data/language-profiles.json"
+    if lang_profiles.is_file():
+        add_file(incoming, lang_profiles, "skills/blog/data/language-profiles.json")
     for skill_dir in sorted((source / "skills").iterdir()):
         if not skill_dir.is_dir() or skill_dir.name == "blog":
             continue

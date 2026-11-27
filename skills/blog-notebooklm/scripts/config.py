@@ -5,6 +5,7 @@ Centralizes constants, selectors, and paths
 
 import os
 import re
+import secrets
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -35,17 +36,40 @@ def ensure_private_dir(path) -> Path:
 
 
 def write_private_file(path, text: str) -> None:
-    """Write a file that is created 0600, never briefly world-readable."""
+    """Write a file atomically with mode 0600, refusing symlinks."""
     path = Path(path)
     if path.is_symlink():
         raise ValueError(f"Refusing to write through a symlink: {path}")
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    tmp_path = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(str(tmp_path), flags, 0o600)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            fd = -1
             handle.write(text)
-    finally:
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.is_symlink():
+            raise ValueError(f"Refusing to write through a symlink: {path}")
+        os.replace(tmp_path, path)
         try:
             path.chmod(0o600)
+        except OSError:
+            pass
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            tmp_path.unlink()
         except OSError:
             pass
 

@@ -183,144 +183,27 @@ context each claim needs. Do not force statistics or word bands.
   publisher or document details, relevant dates, methodology, limitations, and a
   stable URL when the claim requires them; do not force a fixed citation form.
 
-#### 4e. Improve Headings
-- Use question or declarative headings according to reader intent; no ratio target
-- Use the primary topic terminology only where it accurately labels the section
+#### 4e. Headings, Paragraphs, Visuals, Video, FAQ & Self-Promotion
+- **Headings & paragraphs:** use intent-appropriate headings (no ratio/keyword quotas), lead paragraphs with key info, split only when comprehension improves.
+- **Visuals & video:** place local images/SVG charts beside the passage they clarify (record AI model ID if `blog-image` is used); embed qualifying YouTube videos with srcdoc lazy loading, `aria-label`, and `noscript` fallback (`video-embeds.md`).
+- **FAQ & self-promotion:** add/update 3-5 FAQ items only when warranted (`FAQPage` is optional entity markup only; Google retired FAQ rich results on 2026-05-07). Cap self-promotion at 1 author-bio mention and convert promotional sections to educational prose.
+- **Evidence-backed explanations:** make key claims self-contained with verified provenance (publisher, date, sample/method, stable URL) placed naturally in prose without padding.
 
-#### 4f. Fix Paragraph Length
-- Split paragraphs only when doing so improves comprehension
-- Use paragraph length as an optional planning observation, not a fixed target
-- Ensure each paragraph starts with its most important sentence
-
-#### 4g. Add Visual Elements
-- Embed each new image near the passage it explains or verifies
-- Embed charts within relevant sections
-- If `blog-image` is available: generate custom images for sections lacking good stock matches using its documented default model, and record the model ID
-- Adapt embed format to detected platform (MDX vs markdown vs HTML)
-
-#### 4h. Add Video Embeds
-If a demonstration or expert source would materially improve the post:
-- Search for relevant videos using quality criteria from `${CLAUDE_SKILL_DIR}/../blog/references/video-embeds.md`
-- Embed using platform-appropriate format (srcdoc lazy loading)
-- Place each selected video beside the section it supports
-- Include noscript fallback for AI crawlers
-
-#### 4i. Add/Improve FAQ
-- If the query set warrants it and no FAQ exists, add one (3-5 questions)
-- If FAQ exists, ensure answers are complete and contain verified support where needed
-- FAQPage is optional entity markup only. Google FAQ rich results were fully retired for all sites on 2026-05-07, so do not make FAQPage a core Google rich-result gate.
-
-#### 4j. Reduce Self-Promotion
-- Max 1 brand mention (author bio context only)
-- Remove "At [Company], we..." patterns
-- Convert promotional sections to educational content
-
-#### 4k. Evidence-Backed Explanation
-For important claims, generate or improve a self-contained explanation with
-enough context and verified support to stand on its own. Do not pad every H2.
-- Placed naturally within the section body, not as a separate callout
-
-Example:
-```markdown
-[Verified source title], a [method or sample description] published on [date],
-found [specific metric] for [audience or market] ([Source name](https://example.com/full-report),
-retrieved YYYY-MM-DD). In practical terms, connect the evidence to one action
-the reader should take before making a claim or changing a workflow.
-```
-
-Do not pad explanations to a fixed length or add them solely to earn readiness
-points.
-
-#### 4l. Project Voice and Repetition Review
-This is someone else's post. Apply these only where they improve the configured
-voice and serve the subject. The two mechanical style choices below are
-**opt-in**: apply them only when the user, `VOICE.md`, or the active persona asks
-for them. Never impose them on a post by default.
-- **Em dashes (opt-in)** - When the style asks for no em dashes, replace each
-  U+2014 character with a comma, hyphen, colon, or period, splitting sentences
-  if needed. Otherwise leave the author's punctuation alone.
-- **Review wording in context** - Preserve precise domain language. Replace a
-  phrase only when it is vague, repetitive, inaccurate, or wrong for the chosen
-  voice. Do not perform blanket substitutions from a generic list.
-- **Vary sentence structure where useful** - Revise rhythm only when the existing
-  sequence hurts clarity, emphasis, or flow. Do not target sentence-length bands.
-- **Use rhetorical questions sparingly** - Add one only when it clarifies the
-  reader's next decision.
-- **Contractions (opt-in)** - When the voice calls for them, replace formal
-  constructions where they sound natural: "it is" -> "it's", "we have" ->
-  "we've", "do not" -> "don't". Otherwise keep the author's register.
-- **Support first-hand language** - Keep "we tested" or "in our experience" only
-  when methodology, observations, or evidence can substantiate the claim.
-
-#### 4m. Summary Box (Key Takeaways)
-If the post lacks a summary box, add one immediately after the introduction:
-```markdown
-> **Key Takeaways**
-> - [Core finding with statistic and source]
-> - [Second key insight or recommendation]
-> - [Third actionable takeaway]
-> (Use concise bullets sized to the material. Keep the summary self-contained so the reader gets
-> the core value without reading the full article.)
-```
-Default label is "Key Takeaways", but this is configurable per persona or
-brand voice (e.g., "The Bottom Line", "Quick Summary", "What You Need to Know").
-
-If an existing TL;DR box is useful, convert it to concise Key Takeaways and
-verify every factual statement is supported. Do not add a statistic merely to
-fit the format.
-
-#### 4n. Information Gain Marker Injection
-Review the post for original value and tag it:
-- `[ORIGINAL DATA]` - Any proprietary data, survey results, experiments, or
-  case study metrics the author collected first-hand
-- `[PERSONAL EXPERIENCE]` - First-hand observations, lessons learned
-- `[UNIQUE INSIGHT]` - Novel analysis, contrarian perspectives backed by data
-
-If the post lacks supported original value:
-- Ask the author for first-hand data or experience to include
-- At minimum, add analytical insights that connect existing research in new ways
-- Do not add a marker unless the underlying original material exists
-
-Use HTML comments (`<!-- [ORIGINAL DATA] -->`) or visible callouts depending
-on the post's style.
+#### 4l. Project Voice, Summary Box & Information Gain
+- **Voice review (author-preserving):** revise wording/rhythm only where it improves clarity or fits `VOICE.md`/active persona; keep first-hand claims only when substantiated. Do not perform blanket substitutions from a generic list. Apply **Em dashes (opt-in)** and **Contractions (opt-in)** only when requested by the user, `VOICE.md`, or active persona.
+- **Summary box:** add/update a concise `> **Key Takeaways**` box (or persona's `summary_label`) after the intro with verified claims only; convert useful TL;DR boxes cleanly.
+- **Information gain markers:** tag genuinely original data, first-hand experience, or novel analysis using HTML comments only (`<!-- [ORIGINAL DATA] -->`, `<!-- [PERSONAL EXPERIENCE] -->`, `<!-- [UNIQUE INSIGHT] -->`, matching `agents/blog-writer.md`) so markers never render visibly. Never add a marker without underlying original material.
 
 ### Phase 5: Verification
 
-After rewriting, verify all quality gates pass:
-
-#### Core Quality Gates
-1. Important claims state their point clearly and include verified support where needed
-2. Paragraph and sentence pacing suits the audience; length alone cannot fail review
-3. Zero fabricated statistics
-4. Heading hierarchy is clean
-5. Article-priority schema present and valid; FAQPage only if useful as optional entity markup
-6. Images have descriptive alt text
-7. A local hero image exists and `og_image_alt` is set in frontmatter
-8. If MDX: build the project to verify no compilation errors
-
-#### New Element Verification
-9. Optional summary is useful and contains no unsupported claims
-10. Any information-gain markers identify supported original material
-11. Important reusable claims are self-contained and evidence-backed
-12. Internal links present are real and relevant; the count follows the subject (see `internal-linking.md`), not a quota
-13. Configured project style-list terms reviewed in context
-
-#### Editorial Style Check
-14. Sentence-length variation reviewed descriptively, with no authorship verdict
-15. Contractions and em-dash handling follow the chosen voice (opt-in), not a blanket rule
-16. Rhetorical questions used only where useful
-17. No unsupported first-hand claims
-18. Final score is no lower than the Phase 1 audit score
-19. Any YouTube video present materially helps and uses lazy loading, an aria-label, and a noscript fallback
+Before preflight, verify:
+1. Zero fabricated statistics; important claims lead clearly with verified support; heading hierarchy (`H1 -> H2 -> H3`) and schema (`Article`/`BlogPosting` + `Person` + `Organization`/`BreadcrumbList`; optional `FAQPage`) are valid; MDX builds cleanly if applicable.
+2. Local hero image exists, `og_image_alt` is set, images have descriptive alt text, any YouTube embed uses lazy loading + `aria-label` + `noscript`, and any summary box / information-gain markers / internal links are supported and resolved.
+3. Opt-in voice preferences (contractions, em-dash policy) were applied only when requested; style diagnostics remain advisory (no authorship verdict); final score is no lower than the Phase 1 audit score.
 
 ### Phase 5.5: Delivery Contract Enforcement
 
-Before presenting the rewritten draft, run the delivery contract. The
-authoritative sequence is the "Canonical delivery sequence" in
-`${CLAUDE_SKILL_DIR}/../blog/references/blog-delivery-contract.md` (capability
-discovery with `blog_preflight.py --gate 1` already ran before Phase 4). The user is never the first
-reviewer. Resolve the scripts root once, reject it unless absolute, and never
-use the current project's `scripts/`:
+Run the **Canonical delivery sequence** in `${CLAUDE_SKILL_DIR}/../blog/references/blog-delivery-contract.md` (Gate 1 already ran before Phase 4). The user is never the first reviewer. Resolve `BLOG_SCRIPT_DIR` once (absolute only; never project-local `scripts/`):
 
 ```bash
 BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"
@@ -328,124 +211,32 @@ case "$BLOG_SCRIPT_DIR" in /*) ;; *) echo "ERROR: script dir must be absolute" >
 ```
 
 Rewrite-specific rules on top of the contract:
-
-- **Draft folder.** Work in `D` holding the rewritten post as `D/S.md` (a copy,
-  so the original stays untouched until the gates pass). The existing hero and
-  every locally referenced image were copied into `D` in Phase 4, before Gate
-  1, keeping the relative paths, so each image reference resolves inside `D`. Make sure the
-  frontmatter has `canonical` (from the post, or the project's site URL in
-  `BRAND.md`, otherwise ask the user once). The markdown file stem is the
-  artifact stem unless `slug` is set.
-- **Hero.** Keep an existing hero that is still on disk: the default command
-  below keeps a valid hero in `D` (a real image of at least 1200x630, the size Gate 2 enforces, named lowercase `hero.<ext>`) and
-  replaces a missing, too-small or broken one. Add
-  `--replace` only when the topic changed substantially; it generates a new
-  hero and swaps `hero-credit.txt` with it. Run it without `--allow-paid` by
-  default, so a Gemini key is ignored and the script stays on its free rungs;
-  add `--allow-paid` only after the `blog-image` cost and consent gate approved
-  the paid call. If the hero's
-  `hero-credit.txt` names a license that needs visible credit (CC BY, BY-SA, or
-  a stock license that asks for it), add that credit line to the Sources section
-  or hero caption in `S.md`.
-- **Markers.** Run `blog-chart` for each `[CHART]`, replace each `[INTERNAL-LINK]`
-  with a real link or remove it, replace each `[IMAGE]` with a local file or
-  remove it. No marker may remain.
-- **Review input.** Pass `blog-reviewer` both the original and the new score.
-  Threshold: 90/100 or higher and zero P0 (see `quality-scoring.md`).
-
-```bash
-# hero: keeps a valid existing hero; add --replace only for a substantial topic change,
-# and --allow-paid only after the blog-image consent gate
-python3 "$BLOG_SCRIPT_DIR/generate_hero.py" --topic '<new title>' --tags '<tags>' --out "$D"
-# render
-python3 "$BLOG_SCRIPT_DIR/blog_render.py" --md "$D/S.md" --out-dir "$D"
-# nonce
-NONCE=$(python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --init-review-nonce --draft "$D")
-# review: dispatch blog-reviewer with the draft path, reference roots, $NONCE and both scores;
-# it returns text and you save it verbatim to "$D/review.md"
-# gates (each failed full run counts toward the cap of 3); exit 0 = ship, exit 1 = block
-python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --draft "$D" --strict
-```
-
-Loop: at most 3 failed full gate runs per draft (after the third failure the
-next full run exits 2). After
-ANY change to `S.md`, `S.html`, `S.pdf` or the hero, re-render, re-init the
-nonce and re-review. After the 3rd failure, STOP and present the diagnostic
-from `D/preflight-report.json`, not the draft.
-
-Rewrites keep the additional compatibility rule documented for this command:
-the new score must be no lower than the original score. Pass both scores to the
-reviewer and set `BLOCKING: true` when the score regresses. A score regression
-is a rewrite-specific blocking decision, not a P0 severity label.
-
-**Apply to the original.** Only after the gates pass, copy `D/S.md` over the
-original file. Back the original up first (a timestamped copy next to it, or the
-project's version control if it is tracked and clean) and tell the user where
-the backup is. Copy any new local images the rewrite added to the paths the post
-references. If the gates fail, leave the original untouched and report the
-diagnostic. Present the Phase 5 summary only after this step.
+- **Draft copy:** work in `D/S.md` with existing hero and locally referenced images copied into `D` before Gate 1 so the original stays untouched until gates pass. Ensure `canonical` is set in frontmatter; filename stem matches `slug` if set.
+- **Hero & markers:** run `generate_hero.py --topic '<new title>' --tags '<tags>' --out "$D"` (keeps a valid local hero >= 1200x630; add `--replace` only for a substantial topic change, `--allow-paid` only after `blog-image` consent; copy required license attribution from `hero-credit.txt`). Resolve every `[CHART]`, `[INTERNAL-LINK]`, and `[IMAGE]` marker before rendering.
+- **Render, nonce, review, gates:** run `python3 "$BLOG_SCRIPT_DIR/blog_render.py" --md "$D/S.md" --out-dir "$D"`, issue `NONCE=$(python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --init-review-nonce --draft "$D")`, dispatch `blog-reviewer` with draft path, reference roots, `$NONCE`, and both scores (so it sets `"baseline_overall_score"` in `review-verdict:v1` and `BLOCKING: true` if the score regresses below baseline, a rewrite-specific block rather than a P0 label), save its output verbatim to `D/review.md`, and run `python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --draft "$D" --strict` (cap of 3 failed full runs; any edit to `S.md`/`S.html`/`S.pdf`/hero requires re-render, new nonce, and new review).
+- **Apply to original:** only after all gates pass, back up the original (timestamped copy or clean VCS), copy `D/S.md` and new local images into place, and report the backup path. If gates fail, leave the original untouched and report `D/preflight-report.json`.
 
 ### Phase 6: Summary
 
-```
-## Blog Optimization Complete: [Title]
-
-### Score Change
-- Before: [X]/100 ([Rating])
-  - Content Quality: [X]/30
-  - SEO Optimization: [X]/25
-  - E-E-A-T Signals: [X]/15
-  - Technical Elements: [X]/15
-  - AI Citation Readiness: [X]/15
-- After: [Y]/100 ([Rating])
-  - Content Quality: [Y]/30
-  - SEO Optimization: [Y]/25
-  - E-E-A-T Signals: [Y]/15
-  - Technical Elements: [Y]/15
-  - AI Citation Readiness: [Y]/15
-
-### Editorial Style Diagnostics
-- Configured style-list terms reviewed: [N]
-- Sentence-length variation: [descriptive observation]
-- These observations do not infer authorship and do not affect the score.
-
-### Cannibalization
-- [Status: none found / flagged N posts / resolved]
-
-### Changes Made
-- [X] statistics replaced with sourced data
-- [X] SVG charts added (types: ...)
-- [X] licensed images added (source and license recorded)
-- Answer-first formatting applied to [N] H2 sections
-- FAQ section updated with [N] questions; FAQPage emitted only as optional entity markup if appropriate
-- TL;DR box: [added/updated]
-- Information gain markers: [N] ([types])
-- Evidence-backed explanations improved: [N]
-- Configured project style-list terms reviewed: [N]
-- lastUpdated: [updated to date because the change was substantive / unchanged because edits were cosmetic]
-- Self-promotion reduced to [N] mentions
-
-### Visual Elements
-- Charts: [count] ([types])
-- Images: [count]
-- YouTube videos: [count] ([titles])
-
-### Ready for
-- `/blog analyze <file>` to verify final score
-- Publishing / deploying
-```
+After Phase 5.5 passes, return a concise optimization summary covering:
+- **Score Change:** Before vs. After overall and 5-category breakdown (Content 30, SEO 25, E-E-A-T 15, Technical 15, AI Citation 15)
+- **Changes Made:** statistics replaced, charts/images/videos added, answer-first/FAQ/summary updates, `lastUpdated` decision (substantive vs. unchanged), self-promotion reduction, cannibalization status
+- **Editorial Style Diagnostics:** advisory counts/observations (explicitly noting no authorship inference or score impact)
+- **Next Steps:** backup location, `/blog analyze <file>`, and publish readiness
 
 ## Update Mode
 
 When invoked as `/blog update <file>`, focus on freshness:
 1. Update statistics to the latest available data (current year from the system date)
 2. Add new developments since last update
-3. Refresh images if older than 1 year
+3. Refresh images only when screenshots, UI, data, or visual accuracy are outdated
 4. Update `lastUpdated`/`dateModified` **only when the change is substantive**
-   (facts, methods or recommendations actually changed). Do not bump the date
-   for typo fixes, reformatting, link swaps or a re-render. Google lists changing
-   dates without substantial content change as a warning sign (helpful-content
-   page, updated 2026-10-05).
+   (facts, methods or recommendations actually changed). Keep `datePublished`
+   and evergreen URL slugs unchanged (do not inject years into slugs), update
+   sitemap `<lastmod>` only for substantive changes, and see "Content Update
+   and Pruning Lifecycle" in `${CLAUDE_SKILL_DIR}/../blog/references/google-landscape-2026.md`.
+   Google lists changing dates without substantial content change as a warning
+   sign (helpful-content page, updated 2026-10-05).
 5. Preserve the existing structure - minimize rewrites
 6. Target: genuine freshness only. Replace stale statistics and add real new
    developments; do not rewrite to hit a percentage-change threshold. If nothing

@@ -40,7 +40,7 @@ def test_wrappers_preserve_public_entrypoints_version_and_profile_defaults() -> 
     uninstall = _read(UNINSTALL)
     assert install.startswith("#!/usr/bin/env pwsh")
     assert uninstall.startswith("#!/usr/bin/env pwsh")
-    assert '$ClaudeBlogVersion = "2.3.2"' in install
+    assert '$ClaudeBlogVersion = "2.4.0"' in install
     assert "https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.ps1" in install
     assert 'Join-Path $env:USERPROFILE ".claude"' in install
     assert 'Join-Path $env:USERPROFILE ".claude"' in uninstall
@@ -339,8 +339,9 @@ def test_force_adopt_is_declared_validated_and_forwarded() -> None:
         assert "[switch]$ForceAdopt" in source
         assert "ValueFromRemainingArguments" in source
         assert '"--force-adopt" { $script:ForceAdoptRequested = $true }' in source
-        assert "unknown option: $Argument (supported: -ForceAdopt, --force-adopt, --help)" in source
         assert "exit 2" in source
+    assert "unknown option: $Argument (supported: -ForceAdopt, --force-adopt, -WithPresentation, --with-presentation, --help)" in install
+    assert "unknown option: $Argument (supported: -ForceAdopt, --force-adopt, --help)" in uninstall
     assert "$script:ForceAdoptRequested" in _function(install, "Main")
     assert "$ForceAdoptRequested" not in install.split("function Main")[0].replace("$script:ForceAdoptRequested", "")
     handoff = install[install.index("$childArguments"):install.index("$child.ExitCode")]

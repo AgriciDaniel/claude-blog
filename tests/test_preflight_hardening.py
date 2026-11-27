@@ -246,28 +246,34 @@ def test_every_gate_3_context_blocks_service_workers():
 # --- Gate 4 reviewer contract -----------------------------------------------
 
 
-def _review(nonce, clearance="zero P0 issues found", overall=92, categories=None, reason="cleared all gates"):
-    if categories is None:
-        categories = TABLE_92
+def _review(nonce, p0_open=None, overall=92, categories=None, reason="cleared all gates", outer_prose=""):
+    cats = dict(CATS_92 if categories is None else categories)
+    payload = {
+        "schema_version": 1,
+        "nonce": nonce,
+        "blocking": False,
+        "reason": reason,
+        "overall_score": overall,
+        "categories": cats,
+        "p0_open": [] if p0_open is None else p0_open,
+    }
     return (
         "## Quality Review: Fixture\n"
         f"### Overall Score: {overall}/100 - Exceptional\n"
-        f"{categories}"
-        f"{clearance}\n"
+        f"{outer_prose}\n"
         f"Nonce: {nonce}\n"
         f"BLOCKING: false ({reason})\n"
+        f"<!-- review-verdict:v1\n{json.dumps(payload, indent=2)}\n-->\n"
     )
 
 
-TABLE_92 = (
-    "| Category | Score | Max | Notes |\n"
-    "|----------|-------|-----|-------|\n"
-    "| Content Quality | 28 | 30 | strong |\n"
-    "| SEO Optimization | 23 | 25 | strong |\n"
-    "| E-E-A-T Signals | 14 | 15 | strong |\n"
-    "| Technical Elements | 14 | 15 | strong |\n"
-    "| AI Citation Readiness | 13 | 15 | strong |\n"
-)
+CATS_92 = {
+    "Content Quality": 28,
+    "SEO Optimization": 23,
+    "E-E-A-T Signals": 14,
+    "Technical Elements": 14,
+    "AI Citation Readiness": 13,
+}
 
 
 @pytest.fixture
@@ -286,79 +292,58 @@ def gate4(preflight, monkeypatch, tmp_path):
     return run
 
 
-@pytest.mark.parametrize("clearance,reason", [
-    ("zero P0 issues found\nThere are 3 P0s remain unresolved", "cleared all gates"),
-    ("zero P0 issues found", "3 P0s remain"),
-    ("zero P0 issues found\n- 2 p0s outstanding", "cleared all gates"),
+@pytest.mark.parametrize("p0_open", [
+    ["fabricated benchmark in section 2"],
+    ["broken canonical link", "missing author"],
 ])
-def test_gate_4_rejects_plural_p0_mentions(gate4, clearance, reason):
-    result = gate4(clearance=clearance, reason=reason)
+def test_gate_4_rejects_open_p0_list_despite_blocking_false(gate4, p0_open):
+    result = gate4(p0_open=p0_open)
     assert not result["passed"]
     assert any("P0" in item for item in result["violations"])
 
 
-@pytest.mark.parametrize("clearance", ["zero P0s found", "No P0s.", "- no P0s remain"])
-def test_gate_4_accepts_plural_zero_clearance(gate4, clearance):
-    assert gate4(clearance=clearance)["passed"]
-
-
 def test_gate_4_rejects_category_scores_that_contradict_the_overall(gate4):
-    result = gate4(categories=TABLE_92.replace("| Content Quality | 28 |", "| Content Quality | 3 |"), overall=91)
+    result = gate4(categories={**CATS_92, "Content Quality": 3}, overall=91)
     assert not result["passed"]
     assert any("inconsistent with its category scores" in item for item in result["violations"])
 
 
 def test_gate_4_rejects_full_table_whose_sum_differs_from_the_overall(gate4):
-    result = gate4(categories=TABLE_92, overall=96)
+    result = gate4(categories=CATS_92, overall=96)
     assert not result["passed"]
     assert any("inconsistent with its category scores" in item for item in result["violations"])
 
 
 def test_gate_4_rejects_category_over_its_rubric_maximum(gate4):
-    result = gate4(categories="Content Quality: 35/30\n", overall=92)
+    result = gate4(categories={**CATS_92, "Content Quality": 35}, overall=99)
     assert not result["passed"]
-    assert any("exceeds its maximum" in item for item in result["violations"])
+    assert any("must be an integer in 0..30" in item for item in result["violations"])
 
 
-def test_gate_4_rejects_category_with_a_foreign_maximum(gate4):
-    result = gate4(categories="Content Quality: 28/40\n", overall=92)
+def test_gate_4_rejects_unknown_category(gate4):
+    result = gate4(categories={**CATS_92, "Extra": 1}, overall=93)
     assert not result["passed"]
-    assert any("rubric maximum" in item for item in result["violations"])
+    assert any("unknown categories" in item for item in result["violations"])
 
 
-def test_gate_4_rejects_conflicting_category_scores(gate4):
-    result = gate4(categories="Content Quality: 28/30\nContent Quality: 12/30\n", overall=92)
-    assert not result["passed"]
-    assert any("conflicting Content Quality" in item for item in result["violations"])
-
-
-LINES_92 = (
-    "Content Quality: 28/30\nSEO Optimization: 23/25\nE-E-A-T Signals: 14/15\n"
-    "Technical Elements: 14/15\nAI Citation Readiness: 13/15\n"
-)
-
-
-@pytest.mark.parametrize("categories,overall", [
-    (TABLE_92, 92),
-    (LINES_92, 92),
-    (LINES_92.replace("Content Quality: 28/30", "Content Quality (30 pts): 28"), 92),
-])
-def test_gate_4_accepts_consistent_category_scores(gate4, categories, overall):
-    result = gate4(categories=categories, overall=overall)
+def test_gate_4_accepts_consistent_category_scores(gate4):
+    result = gate4(categories=CATS_92, overall=92)
     assert result["passed"], result["violations"]
 
 
-@pytest.mark.parametrize("categories,missing", [
-    ("", ["Content Quality", "SEO Optimization", "E-E-A-T Signals", "Technical Elements", "AI Citation Readiness"]),
-    ("Content Quality: 28/30\nSEO Optimization: 23/25\n", ["E-E-A-T Signals", "Technical Elements", "AI Citation Readiness"]),
-    (TABLE_92.replace("| AI Citation Readiness | 13 | 15 | strong |\n", ""), ["AI Citation Readiness"]),
+@pytest.mark.parametrize("missing", [
+    ["Content Quality", "SEO Optimization", "E-E-A-T Signals", "Technical Elements", "AI Citation Readiness"],
+    ["E-E-A-T Signals", "Technical Elements", "AI Citation Readiness"],
+    ["AI Citation Readiness"],
 ])
-def test_gate_4_requires_all_five_category_scores(gate4, categories, missing):
+def test_gate_4_requires_all_five_category_scores(gate4, missing):
     """An overall-only or partial scorecard fails: the contract requires all five."""
-    result = gate4(categories=categories, overall=92)
+    cats = {k: v for k, v in CATS_92.items() if k not in missing}
+    result = gate4(categories=cats, overall=92)
     assert not result["passed"]
+    assert any("missing categories" in item for item in result["violations"])
     for name in missing:
-        assert f"review.md is missing the {name} score" in result["violations"]
+        assert any(name in item for item in result["violations"])
     assert not any("inconsistent" in item for item in result["violations"])
 
 

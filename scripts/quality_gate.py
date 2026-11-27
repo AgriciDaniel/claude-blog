@@ -100,7 +100,12 @@ def is_excluded_path(file_path: str | Path, root: Path | None = None) -> bool:
 def has_blog_frontmatter(file_path: str | Path) -> bool:
     """Return True when a Markdown file has blog post frontmatter keys."""
     path = Path(file_path)
-    content = path.read_text(encoding="utf-8")
+    max_bytes = analyze_blog.MAX_INPUT_BYTES
+    with path.open("rb") as handle:
+        raw = handle.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(f"input exceeds size cap ({max_bytes}): {path}")
+    content = raw.decode("utf-8")
 
     frontmatter = analyze_blog.extract_frontmatter(content)
     normalized = {key.lower(): value for key, value in frontmatter.items()}
@@ -122,7 +127,7 @@ def skip_reason(file_path: str | Path, root: Path | None = None) -> str | None:
     try:
         if not has_blog_frontmatter(path):
             return "no blog frontmatter"
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError, ValueError):
         return None
     return None
 
@@ -192,7 +197,7 @@ def _frontmatter_ok(path: Path) -> bool:
     """Return False only when the file is readable and lacks blog frontmatter."""
     try:
         return has_blog_frontmatter(path)
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError, ValueError):
         return True
 
 
@@ -206,7 +211,7 @@ def _safe_analyze_file(path: Path) -> dict[str, Any]:
     """Run the shared analyzer and convert file read failures into JSON errors."""
     try:
         return analyze_blog.analyze_file(str(path))
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
         return {"error": f"Could not analyze {path}: {exc}"}
 
 

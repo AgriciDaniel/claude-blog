@@ -29,37 +29,9 @@ run_ownership_engine() {
 }
 
 main() {
-    local SKILL_DIR="${HOME}/.claude/skills"
-    local AGENT_DIR="${HOME}/.claude/agents"
     local MANIFEST="${HOME}/.claude/claude-blog-manifest.txt"
     local SCRIPT_DIR
     local FORCE_ADOPT=0
-    local package_skills=(
-        "blog-analyze" "blog-audio" "blog-audit" "blog-brand" "blog-brief"
-        "blog-calendar" "blog-cannibalization" "blog-chart" "blog-cluster"
-        "blog-decay" "blog-discourse" "blog-factcheck" "blog-flow" "blog-geo"
-        "blog-google" "blog-image" "blog-locale-audit" "blog-localize"
-        "blog-multilingual" "blog-notebooklm" "blog-outline" "blog-persona"
-        "blog-repurpose" "blog-rewrite" "blog-schema" "blog-seo-check"
-        "blog-strategy" "blog-style" "blog-taxonomy" "blog-translate"
-        "blog-write"
-    )
-    local helper_scripts=(
-        "analyze_blog.py" "blog_preflight.py" "blog_render.py" "blog_hygiene.py" "cognitive_load.py"
-        "discourse_research.py" "generate_hero.py" "load_untrusted_root.py"
-        "lint_prose.py" "sync_flow.py"
-        "ai_citation_score.py" "content_decay.py" "quality_gate.py" "style_learn.py"
-        "check_google_currentness.py" "check_secrets.py" "consistency_check.py" "dependency_smoke.py"
-        "installer_ownership.py" "sync_google_updates.py" "validate_public_release.py"
-    )
-    local agent_files=(
-        "blog-researcher.md" "blog-reviewer.md" "blog-seo.md"
-        "blog-translator.md" "blog-writer.md"
-    )
-
-    # Retain the explicit package inventories for cross-platform sync checks and
-    # legacy review. The ownership engine below never applies a wildcard delete.
-    : "${SKILL_DIR}" "${AGENT_DIR}" "${package_skills[*]}" "${helper_scripts[*]}" "${agent_files[*]}"
 
     local arg
     for arg in "$@"; do
@@ -88,6 +60,15 @@ main() {
     if ! command -v python3 &>/dev/null; then
         echo "ERROR: python3 3.11+ is required for ownership-safe uninstall." >&2
         echo "  On macOS install a current Python (for example: brew install python@3.12) and open a new terminal." >&2
+        return 1
+    fi
+    # Keep uninstall floor at 3.11 (not 3.11.5) so users on Debian 12 (3.11.2)
+    # can still cleanly uninstall older installations.
+    if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+        local python3_version python3_path
+        python3_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || echo unknown)"
+        python3_path="$(command -v python3)"
+        echo "ERROR: python3 ${python3_version} (${python3_path}) found; python3 3.11+ is required for ownership-safe uninstall." >&2
         return 1
     fi
 

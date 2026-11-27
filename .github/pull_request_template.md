@@ -13,15 +13,17 @@
 <!-- e.g. Closes #123, Refs #456 -->
 
 ## Test plan
-- [ ] Existing tests pass (`python3 -m pytest tests/ -v`)
-- [ ] New tests added for new behavior
-- [ ] `claude plugin validate .` passes
+- [ ] Single-purpose PR, rebased cleanly on `main`
+- [ ] Existing tests pass (`python3 -m pytest tests/ -v`) and new tests live under `tests/` (not `scripts/tests/`)
+- [ ] Reused existing shared helpers (for example `skills/blog-google/scripts/google_auth.py` `execute_with_retries`) rather than adding duplicate plumbing
+- [ ] `python3 .github/scripts/validate_plugin_tolerate_reserved_name.py --root .` passes
+- [ ] Validators pass (`python3 scripts/lint_prose.py`, `python3 scripts/validate_skills.py --root .`, `python3 scripts/consistency_check.py --root .`, `python3 scripts/validate_public_release.py --root .`, `uv lock --check`)
 - [ ] Manual testing completed for any user-facing flows
 - [ ] No new U+2014, U+2013, or ` -- ` in prose; matches project style
 
 ## Documentation
 - [ ] Docs updated (`README.md`, `CHANGELOG.md`, relevant `SKILL.md`, `docs/`)
-- [ ] CONTRIBUTORS.md updated if a third-party methodology was adapted
+- [ ] `docs/CONTRIBUTORS.md` updated if a third-party methodology was adapted
 - [ ] No version-count drift (sub-skills count consistent across README, plugin.json, CLAUDE.md, docs/COMMANDS.md, blog/SKILL.md)
 
 ## Security checklist (if applicable)

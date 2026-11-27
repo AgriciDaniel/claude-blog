@@ -585,35 +585,69 @@ def output_display_path(output_arg: str, output_path: Path, root: Path) -> str:
 
 def write_text_atomic_no_follow(path: Path, text: str) -> None:
     """Atomically write text without following a final-path symlink."""
-    dir_flags = os.O_RDONLY
-    if hasattr(os, "O_DIRECTORY"):
-        dir_flags |= os.O_DIRECTORY
-    if hasattr(os, "O_NOFOLLOW"):
-        dir_flags |= os.O_NOFOLLOW
+    if path.is_symlink():
+        raise ValueError(f"Refusing to write through symlink: {path}")
 
-    dir_fd = os.open(path.parent, dir_flags)
+    binary_flag = getattr(os, "O_BINARY", 0)
     tmp_name = f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
+
+    if os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY"):
+        dir_flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+        dir_fd = os.open(path.parent, dir_flags)
+        tmp_created = False
+        try:
+            file_flags = (
+                os.O_WRONLY
+                | os.O_CREAT
+                | os.O_EXCL
+                | getattr(os, "O_NOFOLLOW", 0)
+                | binary_flag
+            )
+            fd = os.open(tmp_name, file_flags, 0o600, dir_fd=dir_fd)
+            tmp_created = True
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            tmp_created = False
+            os.fsync(dir_fd)
+        finally:
+            if tmp_created:
+                try:
+                    os.unlink(tmp_name, dir_fd=dir_fd)
+                except OSError:
+                    pass
+            os.close(dir_fd)
+        return
+
+    # Windows fallback: dir_fd and O_DIRECTORY are unavailable on Windows.
+    tmp_path = path.parent / tmp_name
     tmp_created = False
     try:
-        file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        if hasattr(os, "O_NOFOLLOW"):
-            file_flags |= os.O_NOFOLLOW
-        fd = os.open(tmp_name, file_flags, 0o600, dir_fd=dir_fd)
+        file_flags = (
+            os.O_WRONLY
+            | os.O_CREAT
+            | os.O_EXCL
+            | getattr(os, "O_NOFOLLOW", 0)
+            | binary_flag
+        )
+        fd = os.open(str(tmp_path), file_flags, 0o600)
         tmp_created = True
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_name, path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        if path.is_symlink():
+            raise ValueError(f"Refusing to write through symlink: {path}")
+        os.replace(tmp_path, path)
         tmp_created = False
-        os.fsync(dir_fd)
     finally:
         if tmp_created:
             try:
-                os.unlink(tmp_name, dir_fd=dir_fd)
+                tmp_path.unlink()
             except OSError:
                 pass
-        os.close(dir_fd)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -12,7 +12,7 @@ argument-hint: "[generate|voices|setup] [file-or-text] [--mode summary|full|dial
 license: MIT
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
 ---
 
 # Blog Audio: Gemini TTS Narration for Blog Posts
@@ -47,7 +47,9 @@ This skill spends the user's Google AI credit and writes audio files.
   setup only, the managed `.venv`.
 - **Consent:** before the FIRST paid call in a session, state the mode, model,
   chunk count, and estimated cost, then wait for an explicit yes. The yes
-  covers only that run. Writing a blog post does not consent to audio.
+  covers only that run. Writing a blog post does not consent to audio. Pass
+  `--allow-paid` only after explicit approval (live calls fail closed without it;
+  `--dry-run` stays free).
 - **No uncapped spend:** never retry or loop on paid calls beyond the cap;
   one retry on a transient error, then report.
 - **Skips:** if the user declines, the key is missing, or setup is absent,
@@ -247,7 +249,7 @@ python3 "$AUDIO_RUN" generate_audio.py \
 - `flash-lite38`: `gemini-3.8-flash-lite-tts`, the cheaper stable model. Over
   100 languages; a few (for example Finnish and Thai) are Flash-only.
 - Legacy aliases (`flash`, `flash31`, `pro`, `legacy-flash25`, `legacy-pro25`)
-  shut down 2026-11-17 at the earliest (details in `references/models.md`), so
+  shut down 2026-12-18 (details in `references/models.md`), so
   do not use them for new work. Confirm the resolved model ID in the
   `--dry-run --json` output before spending.
 
