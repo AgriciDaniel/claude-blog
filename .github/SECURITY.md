@@ -56,7 +56,7 @@ skill directories.
 - Vulnerabilities in upstream dependencies (`patchright`, `google-genai`,
   `weasyprint`, etc.) - please report those upstream first; we will
   monitor and pin once a fix is published. Dependabot alerts are on and
-  `github-actions` version-update PRs run weekly (`limit: 2`), while `pip`
+  `github-actions` version-update PRs run monthly (`limit: 2`), while `pip`
   version-update PRs stay off so hash locks are refreshed intentionally by hand.
 - Vulnerabilities in the `@ycse/nanobanana-mcp` npm package - report to
   that package's maintainer at

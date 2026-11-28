@@ -15,7 +15,7 @@ version: 2
 #
 # * `pip` version-update PRs stay switched off (open-pull-requests-limit: 0)
 #   because each pip bump needs a maintainer hash-relock via the command in
-#   each lock header. `github-actions` version-update PRs are enabled weekly
+#   each lock header. `github-actions` version-update PRs are enabled monthly
 #   (open-pull-requests-limit: 2) so SHA-pinned workflow actions stay fresh.
 #   Vulnerability alerts stay on in the repository settings.
 updates:
