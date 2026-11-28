@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 
-from source_evidence import can_support, citation_errors, ledger_errors, ledger_index, lifecycle
+from source_evidence import _default_as_of, can_support, citation_errors, ledger_errors, ledger_index, lifecycle
 
 REPO = Path(__file__).resolve().parent.parent
 RESEARCH_FILES = [
@@ -356,9 +356,10 @@ def check_source_ledger(*, requires_fresh: bool) -> tuple[bool, int, list[str], 
             official_count += int(can_support(source))
         elif source_type not in {"market", "practitioner", "supporting", "fixture"}:
             critical.append(f"{source_id} has unsupported source_type")
+        as_of_day = _default_as_of()
         if retrieved is None:
             critical.append(f"{source_id} missing valid retrieved date")
-        elif retrieved > date.today():
+        elif retrieved > as_of_day:
             critical.append(f"{source_id} has future retrieved date")
         claim_items = claims if isinstance(claims, list) else []
         if not claim_items or not any(clean_string(claim) for claim in claim_items):
@@ -379,7 +380,7 @@ def check_source_ledger(*, requires_fresh: bool) -> tuple[bool, int, list[str], 
         if requires_fresh:
             if refresh_due is None:
                 critical.append(f"{source_id} missing valid refresh_due date")
-            elif refresh_due < date.today():
+            elif refresh_due < as_of_day:
                 critical.append(f"{source_id} refresh_due is stale")
 
     try:

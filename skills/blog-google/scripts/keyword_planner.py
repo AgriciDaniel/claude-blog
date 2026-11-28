@@ -114,7 +114,15 @@ def _build_ads_client() -> Optional[object]:
         return client, customer_id
 
     except Exception as e:
-        print(f"Error building Google Ads client: {safe_exception_text(e, dev_token)}", file=sys.stderr)
+        secret_vals = [
+            v for v in (
+                dev_token,
+                ads_config.get("client_secret"),
+                ads_config.get("refresh_token"),
+            )
+            if v
+        ]
+        print(f"Error building Google Ads client: {safe_exception_text(e, *secret_vals)}", file=sys.stderr)
         return None
 
 

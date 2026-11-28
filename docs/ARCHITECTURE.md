@@ -150,11 +150,11 @@ and `agents/blog-translator.md`).
 
 | Agent | Tools | Role |
 |-------|-------|------|
-| blog-researcher | WebSearch, WebFetch, Read, Grep, Glob | Find statistics, images, competitive data |
-| blog-writer | Read, Write, Edit, Grep, Glob | Write and rewrite optimized content |
+| blog-researcher | WebSearch, WebFetch | Network-only research (no local file Read/Grep/Glob to prevent local-data exfiltration) |
+| blog-writer | Read, Grep, Glob | Write and rewrite optimized content (returns text; orchestrator writes to validated draft path) |
 | blog-seo | Read, Grep, Glob | Technical SEO analysis and validation |
-| blog-reviewer | Read, Grep, Glob | Quality review and scoring; **BLOCKING in v1.9.0** (emits `BLOCKING: true\|false (reason)` line parsed by `scripts/blog_preflight.py` Gate 4) |
-| blog-translator | Read, Write, Edit, Grep, Glob | Multilingual translation (v1.7.0; no Bash for blast-radius safety) |
+| blog-reviewer | Read, Grep, Glob | Quality review and scoring; **BLOCKING in v1.9.0+** (emits `BLOCKING: true\|false (reason)` and required `<!-- review-verdict:v1 {...} -->` JSON block validated fail-closed by `scripts/blog_preflight.py` Gate 4) |
+| blog-translator | Read, Grep, Glob | Multilingual translation (returns text; orchestrator writes to validated `output_path`) |
 
 Agents are defined as markdown files with YAML frontmatter specifying their
 name, description, and available tools.

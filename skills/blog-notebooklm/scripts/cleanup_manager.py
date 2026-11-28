@@ -207,8 +207,9 @@ class CleanupManager:
 
         # Recreate browser_state dir if everything was deleted
         if not preserve_library and not failed_items:
+            from config import ensure_private_dir
             browser_state_dir = confined_directory(self.data_dir, "browser_state")
-            browser_state_dir.mkdir(parents=True, exist_ok=True)
+            ensure_private_dir(browser_state_dir)
 
         return {
             'deleted_items': deleted_items,

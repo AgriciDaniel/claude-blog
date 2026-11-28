@@ -39,7 +39,7 @@ For supported chart types, prefer the deterministic CLI:
 ```bash
 BLOG_SKILLS_DIR="${CLAUDE_BLOG_SKILLS_DIR:-${CLAUDE_SKILL_DIR}/..}"
 case "$BLOG_SKILLS_DIR" in /*) ;; *) echo "ERROR: skills dir must be absolute" >&2; exit 1 ;; esac
-python3 "$BLOG_SKILLS_DIR/blog-chart/scripts/generate_chart_svg.py" --root "<draft folder>" --input chart.json --output chart.html --json
+python3 "$BLOG_SKILLS_DIR/blog-chart/scripts/generate_chart_svg.py" --root '<draft folder>' --input chart.json --output chart.html --json
 ```
 
 The `chart.json` schema (fields, the two grouped-bar forms, ids, limits) is in

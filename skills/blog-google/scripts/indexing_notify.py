@@ -321,8 +321,7 @@ def batch_notify(
         )
         result["not_submitted"] = list(urls[DAILY_QUOTA:])
         urls = urls[:DAILY_QUOTA]
-
-    if len(urls) > 50:
+    elif len(urls) > 50:
         result["quota_warning"] = (
             f"Submitting {len(urls)} URLs will use {len(urls)}/{DAILY_QUOTA} "
             f"of your daily quota."
@@ -344,7 +343,7 @@ def batch_notify(
             if notification.get("quota_exceeded"):
                 not_attempted = [u.strip() for u in urls[i + 1:] if u.strip()]
                 result["stopped_on_quota"] = True
-                result["not_submitted"] = [url] + not_attempted
+                result["not_submitted"] = [url] + not_attempted + list(result["not_submitted"])
                 result["error"] = (
                     f"Stopped: daily quota exceeded after {result['summary']['success']} "
                     f"successful submissions. {len(result['not_submitted'])} URL(s) were NOT "

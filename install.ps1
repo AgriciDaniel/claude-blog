@@ -66,8 +66,8 @@ function Assert-ClaudeBlogGitInputs($Repo, $Ref, $Url, $UrlWasSupplied) {
     if ($Ref -notmatch '^[A-Za-z0-9][A-Za-z0-9._/+@-]*$' -or $Ref.Contains('..') -or $Ref.EndsWith('/') -or $Ref.EndsWith('.lock')) {
         throw "CLAUDE_BLOG_REF must be a tag, branch or commit name that does not start with '-': $Ref"
     }
-    if ($Url -match '^-' -or $Url -match '[\x00-\x1f\x7f]' -or $Url -match '^(ext|fd)::') {
-        throw "CLAUDE_BLOG_URL must be a repository URL or path that does not start with '-' and has no control characters or command transports."
+    if ($Url -match '^-' -or $Url -match '[\x00-\x1f\x7f]' -or $Url -match '::' -or $Url -match '^(http|git)://') {
+        throw "CLAUDE_BLOG_URL must be an https:// repository URL or local path with no control characters or remote helpers."
     }
 }
 
@@ -320,7 +320,12 @@ function Main {
                 $pipArguments = @("-m", "pip", "install", "--quiet")
                 $inVirtualEnvironment = Test-PythonInVirtualEnvironment $PythonCmd
                 if (-not $inVirtualEnvironment) { $pipArguments += "--user" }
-                $pipArguments += @("-r", ('"' + $reqFile + '"'))
+                $lockFile = Join-Path $ScriptDir "requirements.lock"
+                if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
+                    $pipArguments += @("--require-hashes", "-r", ('"' + $lockFile + '"'))
+                } else {
+                    $pipArguments += @("-r", ('"' + $reqFile + '"'))
+                }
                 $pipTemp = New-ClaudeBlogOwnedTempRoot 'pip' $env:CLAUDE_BLOG_TEST_PIP_GUID
                 $pipRoot = $pipTemp.Root
                 $pipToken = $pipTemp.Token

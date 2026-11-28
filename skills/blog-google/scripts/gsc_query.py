@@ -86,7 +86,9 @@ def build_filter_groups(
                 "filters": [{"dimension": dimension, "operator": "equals", "expression": clean_values[0]}],
             })
         else:
-            escaped = "|".join(re.escape(v) for v in clean_values)
+            # Google Search Console uses RE2, which rejects unnecessary escapes
+            # such as "\ ", "\&", or "\#" produced by Python's re.escape().
+            escaped = "|".join(re.sub(r"([.\\+*?()|\[\]{}^$])", r"\\\1", v) for v in clean_values)
             groups.append({
                 "groupType": "and",
                 "filters": [{

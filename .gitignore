@@ -60,6 +60,7 @@ firebase-debug.log
 
 # Generated output
 output/
+/outputs/
 demo-output/
 /.raw/
 

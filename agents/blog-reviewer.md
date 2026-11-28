@@ -250,9 +250,13 @@ This binds `review.md` to the agent invocation and to the exact files reviewed. 
 
 Do not read a nonce from the draft folder. Use only the nonce supplied by the orchestrator, lowercase, in the `Nonce:` line of the scorecard.
 
-## Blocking Decision (v1.9.0)
+## Blocking Decision (v2.4.0)
 
-The scorecard MUST end with a `BLOCKING: true|false (reason)` line. This line is machine-readable by `scripts/blog_preflight.py` Gate 4 and drives the iteration loop in the orchestrator.
+The scorecard MUST end with a `BLOCKING: true|false (reason)` line followed by
+exactly one `<!-- review-verdict:v1 {...} -->` JSON block (see template above).
+`scripts/blog_preflight.py` Gate 4 parses and validates the JSON block
+fail-closed and cross-checks it against the human-readable scorecard; legacy
+prose-only verdicts without `review-verdict:v1` are rejected.
 
 Gate 4 parses the score and P0 clearance independently, so these must appear:
 

@@ -59,13 +59,23 @@ except ImportError:  # pragma: no cover - exercised by a test that blocks the im
 
 
 def _project_version() -> str:
-    """Read the package version from pyproject.toml."""
+    """Read the package version from pyproject.toml or installed skills/blog/SKILL.md."""
+    root = Path(__file__).resolve().parent.parent
     try:
-        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        text = (root / "pyproject.toml").read_text(encoding="utf-8")
+        match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        if match:
+            return match.group(1)
     except OSError:
-        return "0.0.0"
-    match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
-    return match.group(1) if match else "0.0.0"
+        pass
+    try:
+        skill = (root / "skills" / "blog" / "SKILL.md").read_text(encoding="utf-8")
+        match = re.search(r'^\s*version:\s*"?([0-9]+\.[0-9]+\.[0-9]+)"?', skill, re.MULTILINE)
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    return "0.0.0"
 
 
 CONTRACT_REF = "skills/blog/references/blog-delivery-contract.md"
@@ -220,11 +230,11 @@ def _read_expected_review_nonce(draft: Path) -> tuple[str | None, str | None]:
     """Read the nonce from external verifier state."""
     path = _review_state_path(draft)
     try:
-        raw = path.read_text(encoding="utf-8")
+        raw = _read_text_no_follow(path)
         data = json.loads(raw)
     except FileNotFoundError:
         return None, f"review verifier state missing at {path}; run --init-review-nonce before dispatching blog-reviewer"
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, ValueError, json.JSONDecodeError) as e:
         return None, f"review verifier state unreadable at {path}: {e}"
     nonce = str(data.get("nonce", "")).strip().lower()
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
@@ -232,41 +242,60 @@ def _read_expected_review_nonce(draft: Path) -> tuple[str | None, str | None]:
     return nonce, None
 
 
-DIGEST_SUFFIXES = frozenset({".md", ".html", ".pdf", ".png", ".jpg", ".jpeg", ".webp"})
+DIGEST_SUFFIXES = frozenset({".md", ".html", ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".svg"})
+_DIGEST_IGNORED_DIRS = frozenset({"preview"})
+_DIGEST_IGNORED_FILES = frozenset({"review.md", "preflight-report.json", "capabilities.json"})
+
+
+_NESTED_ASSET_SUFFIXES = frozenset({".svg", ".png", ".jpg", ".jpeg", ".webp"})
+
+
+def _iter_digest_files(draft: Path) -> list[tuple[str, Path]]:
+    """Collect deliverable files under draft (top-level deliverables plus nested visual/chart assets, no symlinks)."""
+    items: list[tuple[str, Path]] = []
+    for root, dirs, files in os.walk(draft, followlinks=False):
+        root_path = Path(root)
+        is_top = root_path == draft
+        allowed_suffixes = DIGEST_SUFFIXES if is_top else _NESTED_ASSET_SUFFIXES
+        dirs[:] = sorted(
+            d for d in dirs
+            if not d.startswith(".")
+            and d not in _DIGEST_IGNORED_DIRS
+            and not (root_path / d).is_symlink()
+        )
+        for fname in sorted(files):
+            if fname.startswith("."):
+                continue
+            path = root_path / fname
+            rel = path.relative_to(draft).as_posix()
+            if rel in _DIGEST_IGNORED_FILES:
+                continue
+            if path.suffix.lower() not in allowed_suffixes or path.is_symlink() or not path.is_file():
+                continue
+            items.append((rel, path))
+    items.sort(key=lambda pair: pair[0])
+    return items
 
 
 def _draft_digest(draft: Path) -> str:
     """Hash the deliverable artifacts a review judges (not review.md or reports)."""
     digest = hashlib.sha256()
-    for path in sorted(draft.iterdir()):
-        if (path.name == "review.md" or path.name.startswith(".")
-                or path.suffix.lower() not in DIGEST_SUFFIXES
-                or path.is_symlink() or not path.is_file()):
-            continue
+    for rel, path in _iter_digest_files(draft):
         try:
-            content = hashlib.sha256(path.read_bytes()).digest()
-        except OSError:
+            content = hashlib.sha256(_read_bytes_no_follow(path)).digest()
+        except (OSError, ValueError):
             continue
-        digest.update(path.name.encode("utf-8") + b"\0" + content)
+        digest.update(rel.encode("utf-8") + b"\0" + content)
     return digest.hexdigest()
 
 
 def _artifact_digests(draft: Path) -> dict[str, str]:
-    """Return {file name: sha256 hex} for each deliverable a review judges.
-
-    Same file selection as ``_draft_digest`` (top-level md, html, pdf and hero
-    images; never review.md, dotfiles or symlinks), kept per file so Gate 4 can
-    name which artifact changed.
-    """
+    """Return {relative path: sha256 hex} for each deliverable a review judges."""
     digests: dict[str, str] = {}
-    for path in sorted(draft.iterdir()):
-        if (path.name == "review.md" or path.name.startswith(".")
-                or path.suffix.lower() not in DIGEST_SUFFIXES
-                or path.is_symlink() or not path.is_file()):
-            continue
+    for rel, path in _iter_digest_files(draft):
         try:
-            digests[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-        except OSError:
+            digests[rel] = hashlib.sha256(_read_bytes_no_follow(path)).hexdigest()
+        except (OSError, ValueError):
             continue
     return digests
 
@@ -277,14 +306,12 @@ STALE_REVIEW_FIX = "re-render, re-init the nonce and re-review"
 def _review_staleness(draft: Path) -> tuple[list[str], list[str], list[str]]:
     """Compare the draft with the digests stored by --init-review-nonce.
 
-    Returns (violations, warnings, stale file names). State written with
-    per-file ``artifact_digests`` makes any changed or removed artifact a
-    violation: the review judged a different draft. Older state that carries
-    only the aggregate ``draft_digest`` is not checked per file and keeps the
-    advisory warning, and state with neither field is not checked at all.
+    Returns (violations, warnings, stale file names). Any changed, removed, or
+    newly added deliverable artifact after the nonce was issued is a blocking
+    violation so unreviewed outputs cannot slip past Gate 4.
     """
     try:
-        data = json.loads(_review_state_path(draft).read_text(encoding="utf-8"))
+        data = json.loads(_read_text_no_follow(_review_state_path(draft)))
         recorded = data.get("artifact_digests")
         aggregate = data.get("draft_digest")
         if isinstance(recorded, dict):
@@ -302,12 +329,12 @@ def _review_staleness(draft: Path) -> tuple[list[str], list[str], list[str]]:
                         f"draft changed after the review nonce was issued: {name}; {STALE_REVIEW_FIX}"
                     )
                     stale.append(name)
-            added = sorted(set(current) - set(recorded))
-            warnings = [
-                f"artifact file added after the review nonce was issued: {name}; it was not part of the review"
-                for name in added
-            ]
-            return violations, warnings, stale
+            for name in sorted(set(current) - set(recorded)):
+                violations.append(
+                    f"draft changed after the review nonce was issued: {name} (file added after review); {STALE_REVIEW_FIX}"
+                )
+                stale.append(name)
+            return violations, [], stale
         if isinstance(aggregate, str) and aggregate != _draft_digest(draft):
             return [], [
                 "draft artifacts changed after --init-review-nonce; this review may be stale. "
@@ -628,13 +655,27 @@ def _resolve_public_http_url(url: str) -> tuple[bool, str | None, str | None, in
         return False, f"DNS resolution failed: {e}", None, None, []
     if not infos:
         return False, "DNS resolution returned no addresses", None, None, []
+    nat64_prefix = ipaddress.ip_network("64:ff9b::/96")
     for info in infos:
         addr_text = info[4][0]
         try:
-            addr = ipaddress.ip_address(addr_text)
+            addr = ipaddress.ip_address(addr_text.split("%", 1)[0])
         except ValueError:
             return False, f"invalid resolved address: {addr_text}", None, None, []
-        if not addr.is_global or addr.is_loopback or addr.is_link_local or addr.is_multicast or addr.is_unspecified:
+        embedded = getattr(addr, "ipv4_mapped", None) or getattr(addr, "sixtofour", None)
+        if embedded is None and addr in nat64_prefix:
+            embedded = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        if embedded is not None:
+            addr = embedded
+        if (
+            not addr.is_global
+            or addr.is_reserved
+            or getattr(addr, "is_site_local", False)
+            or addr.is_loopback
+            or addr.is_link_local
+            or addr.is_multicast
+            or addr.is_unspecified
+        ):
             return False, f"resolved address is not public: {addr}", None, None, []
     return True, None, host.lower().rstrip("."), port, list(infos)
 
@@ -904,8 +945,9 @@ CANONICAL_FIX = (
 )
 REPORT_LIMIT = 5
 DESCRIPTION_RANGE = (70, 165)
-ACTIVE_TAGS = frozenset({"iframe", "object", "embed", "frame", "frameset", "applet"})
+ACTIVE_TAGS = frozenset({"iframe", "object", "embed", "frame", "frameset", "applet", "base"})
 URL_ATTRIBUTES = frozenset({"href", "src", "action", "formaction", "xlink:href", "data", "poster", "background"})
+DATA_DISALLOWED_URL_ATTRIBUTES = frozenset({"href", "xlink:href", "action", "formaction", "data"})
 SVG_ANIMATION_VALUE_ATTRIBUTES = frozenset({"to", "from", "values"})
 EVENT_HANDLER_ATTRIBUTE = re.compile(r"on[a-z]+")
 
@@ -1050,10 +1092,14 @@ class _DocumentAudit(HTMLParser):
                     f'type="application/ld+json")'
                 )
         elif tag in ACTIVE_TAGS:
-            source = attrs.get("src") or attrs.get("data") or ""
+            source = attrs.get("src") or attrs.get("data") or attrs.get("href") or ""
             shown = f' src="{_snippet(source, 40)}"' if source else ""
             self.active.append(
-                f"<{tag}{shown}> element{where}; remove it (iframe, object, embed and frame are not allowed)"
+                f"<{tag}{shown}> element{where}; remove it (iframe, object, embed, frame and base are not allowed)"
+            )
+        elif tag == "meta" and (attrs.get("http-equiv") or "").strip().lower() == "refresh":
+            self.active.append(
+                f'<meta http-equiv="refresh" content="{_snippet(attrs.get("content"), 40)}"> element{where}; remove it'
             )
         for name, value in attrs.items():
             lowered = name.lower()
@@ -1063,12 +1109,25 @@ class _DocumentAudit(HTMLParser):
                     "remove the attribute"
                 )
             elif lowered in URL_ATTRIBUTES or (in_svg and lowered in SVG_ANIMATION_VALUE_ATTRIBUTES):
-                compact = re.sub(r"[\x00-\x20]+", "", value or "").lower()
-                if compact.startswith(("javascript:", "vbscript:")):
-                    self.active.append(
-                        f'{compact.split(":", 1)[0]}: URL in {lowered}="{_snippet(value, 40)}" on {label}{where}; '
-                        "replace it with a normal http(s) link or remove it"
-                    )
+                segments = (value or "").split(";") if (in_svg and lowered == "values") else [value or ""]
+                for segment in segments:
+                    compact = re.sub(r"[\x00-\x20]+", "", segment).lower()
+                    if compact.startswith(("javascript:", "vbscript:")):
+                        self.active.append(
+                            f'{compact.split(":", 1)[0]}: URL in {lowered}="{_snippet(value, 40)}" on {label}{where}; '
+                            "replace it with a normal http(s) link or remove it"
+                        )
+                        break
+                    if compact.startswith("data:") and (
+                        lowered in DATA_DISALLOWED_URL_ATTRIBUTES
+                        or (in_svg and lowered in SVG_ANIMATION_VALUE_ATTRIBUTES)
+                        or (lowered == "src" and compact.startswith("data:image/svg+xml"))
+                    ):
+                        self.active.append(
+                            f'data: URL in {lowered}="{_snippet(value, 40)}" on {label}{where}; '
+                            "replace it with a normal http(s) or local raster asset or remove it"
+                        )
+                        break
 
 
 def _audit_document(text: str) -> _DocumentAudit:
@@ -1186,10 +1245,15 @@ def _pillow_decode(data: bytes) -> dict[str, Any] | None:
         return None
     try:
         import io
-        from PIL import Image  # type: ignore
-        with Image.open(io.BytesIO(data)) as image:
-            image.load()
-            return {"format": (image.format or "").upper(), "width": image.size[0], "height": image.size[1]}
+        from PIL import Image, ImageFile  # type: ignore
+        prev_truncated = ImageFile.LOAD_TRUNCATED_IMAGES
+        ImageFile.LOAD_TRUNCATED_IMAGES = False
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                image.load()
+                return {"format": (image.format or "").upper(), "width": image.size[0], "height": image.size[1]}
+        finally:
+            ImageFile.LOAD_TRUNCATED_IMAGES = prev_truncated
     except Exception as exc:  # any decode failure means the file is not a usable image
         return {"error": f"image data does not decode ({type(exc).__name__}: {_snippet(exc, 80)})"}
 
@@ -1221,10 +1285,17 @@ def _hero_check(path: Path, data: bytes) -> tuple[list[str], dict[str, Any]]:
         )
         return violations, evidence
     if info.get("format") != expected:
-        violations.append(
-            f"{path.name} holds {info.get('format')} data but its extension says {expected}; rename it to "
-            f"hero.{ {'PNG': 'png', 'JPEG': 'jpg', 'WEBP': 'webp'}[info['format']] } or re-export it"
-        )
+        suggested_ext = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}.get(info.get("format") or "")
+        if suggested_ext:
+            violations.append(
+                f"{path.name} holds {info.get('format')} data but its extension says {expected}; rename it to "
+                f"hero.{suggested_ext} or re-export it"
+            )
+        else:
+            violations.append(
+                f"{path.name} holds unsupported {info.get('format') or 'unknown'} image data; "
+                "re-export it as PNG, JPEG, or WebP (at least 1200x630)"
+            )
     width, height = info.get("width") or 0, info.get("height") or 0
     if width < HERO_MIN_WIDTH or height < HERO_MIN_HEIGHT:
         violations.append(
@@ -1798,7 +1869,7 @@ def gate_3_visual_verification(draft_dir: Path, slug: str | None = None) -> dict
                     )
                 if not result["jsonLdValid"]:
                     violations.append(f"{vp['name']}: JSON-LD invalid or missing")
-                elif result["jsonLdType"] != "BlogPosting":
+                elif not _is_blogposting_type(result.get("jsonLdType")):
                     violations.append(f"{vp['name']}: JSON-LD @type != BlogPosting")
                 elif result["jsonLdMissingFields"]:
                     violations.append(f"{vp['name']}: JSON-LD missing fields: {result['jsonLdMissingFields']}")
@@ -1883,6 +1954,13 @@ def gate_3_visual_verification(draft_dir: Path, slug: str | None = None) -> dict
     return _gate_result(3, "Visual Verification", not violations, violations, warnings, per_viewport=per_viewport)
 
 
+def _is_blogposting_type(value: Any) -> bool:
+    """Return True when JSON-LD @type is 'BlogPosting' or a list containing it."""
+    if value == "BlogPosting":
+        return True
+    return isinstance(value, list) and "BlogPosting" in value
+
+
 def _rendered_jsonld_handoff(gate_3_result: dict[str, Any] | None) -> dict[str, Any]:
     """Derive an in-process Gate 5 schema handoff from conclusive Gate 3 data."""
     unavailable = {
@@ -1907,7 +1985,7 @@ def _rendered_jsonld_handoff(gate_3_result: dict[str, Any] | None) -> dict[str, 
 
     valid = all(
         result.get("jsonLdValid") is True
-        and result.get("jsonLdType") == "BlogPosting"
+        and _is_blogposting_type(result.get("jsonLdType"))
         and result.get("jsonLdMissingFields") == []
         and result.get("jsonLdVisibleConsistent") is True
         for result in results
@@ -3139,11 +3217,22 @@ def _outer_prose_contradictions(outer_text: str) -> list[str]:
                     "review.md lists unresolved findings under Critical despite blocking=false"
                 )
                 break
+    in_resolved_p0 = False
     for raw in outer_text.splitlines():
         line = raw.strip()
+        if not line:
+            continue
+        if _ANY_HEADING_RE.match(line):
+            in_resolved_p0 = bool(re.search(r"\bresolved\b", line, re.IGNORECASE))
+            continue
+        if in_resolved_p0:
+            continue
         if _OPEN_P0_LINE_RE.match(line):
-            violations.append("review.md lists an open P0 finding despite blocking=false")
-            break
+            tail = re.sub(r"^(?:[-*+]|\d+\.)\s*", "", line)
+            tail = re.sub(r"^\*{0,2}\[?P0\]?\*{0,2}\s*[:\-]\s*", "", tail, flags=re.IGNORECASE).strip()
+            if tail and not _BENIGN_CRITICAL_ITEM_RE.match(tail):
+                violations.append("review.md lists an open P0 finding despite blocking=false")
+                break
     return violations
 
 
@@ -3510,7 +3599,8 @@ def _run_preflight(args: argparse.Namespace, draft: Path, draft_identity: str) -
     """Run the requested gates. ``draft_identity`` is the path recorded in the report."""
     if args.reset_iterations:
         try:
-            _iteration_check(draft, reset=True)
+            with _iteration_lock(draft):
+                _iteration_check(draft, reset=True)
         except (OSError, ValueError) as e:
             print(f"ERROR: iteration counter reset refused: {e}", file=sys.stderr)
             return 1
@@ -3522,31 +3612,41 @@ def _run_preflight(args: argparse.Namespace, draft: Path, draft_identity: str) -
         print(nonce)
         return 0
 
-    # Fail closed from the first moment: a report left by an earlier passing run
-    # must not outlive a run that crashes or stops early (iteration cap).
     report_path = draft / "preflight-report.json"
-    previous_gates = _previous_report_gates(report_path)
-    try:
-        started = _incomplete_report(draft_identity, args.strict, "run started and has not finished")
-        if previous_gates:
-            # Crash safety must not erase the last diagnostic.
-            started["previous_gates"] = previous_gates
-        _atomic_write_json(report_path, started, indent=2)
-    except (OSError, ValueError) as e:
-        print(f"ERROR: preflight-report.json write refused: {e}", file=sys.stderr)
-        return 1
+
+    def _write_start_marker() -> tuple[list[Any], int | None]:
+        prev = _previous_report_gates(report_path)
+        try:
+            started = _incomplete_report(draft_identity, args.strict, "run started and has not finished")
+            if prev:
+                # Crash safety must not erase the last diagnostic.
+                started["previous_gates"] = prev
+            _atomic_write_json(report_path, started, indent=2)
+        except (OSError, ValueError) as e:
+            print(f"ERROR: preflight-report.json write refused: {e}", file=sys.stderr)
+            return prev, 1
+        return prev, None
 
     # The cap applies to full gate runs and to --gate runs with
     # --repair-attempt, never to --manual-check. Only a failed counted run
-    # (exit 1 under --strict) increments the counter. The lock spans the cap
-    # check, the gates and the increment, so concurrent runs cannot overrun.
+    # (exit 1 under --strict) increments the counter. The lock spans the start
+    # marker, cap check, gates, and increment so concurrent runs cannot clobber
+    # preflight-report.json or overrun the cap.
     if args.manual_check or not (args.gate is None or args.repair_attempt):
+        _prev, err_code = _write_start_marker()
+        if err_code is not None:
+            return err_code
         return _run_gates(args, draft, draft_identity)
     lock = contextlib.ExitStack()
     try:
         lock.enter_context(_iteration_lock(draft))
+        previous_gates, err_code = _write_start_marker()
+        if err_code is not None:
+            lock.close()
+            return err_code
         iteration_exit = _iteration_check(draft)
     except (OSError, ValueError) as e:
+        previous_gates = _previous_report_gates(report_path)
         lock.close()
         return _counter_failure(args, draft_identity, previous_gates, report_path, e)
     with lock:
@@ -3569,6 +3669,7 @@ def _run_preflight(args: argparse.Namespace, draft: Path, draft_identity: str) -
                 _write_iteration_count(draft, _iteration_state_path(draft), _read_iteration_count(draft) + 1)
             except (OSError, ValueError) as e:
                 print(f"ERROR: repair counter could not be updated: {e}", file=sys.stderr)
+                return 1
         return code
 
 

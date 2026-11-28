@@ -32,9 +32,13 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
+
+MAX_INPUT_BYTES = 10 * 1024 * 1024
 
 TOC_BEGIN = "<!-- blog-hygiene:toc:begin -->"
 TOC_END = "<!-- blog-hygiene:toc:end -->"
@@ -207,28 +211,56 @@ def insert_toc(md: str, min_words: int = 2000, heading: str = DEFAULT_TOC_HEADIN
     return front + new_body, True
 
 
-def _read_safely(path: Path) -> str:
+def _read_safely(path: Path, max_bytes: int = MAX_INPUT_BYTES) -> str:
     if path.is_symlink():
         raise OSError(f"refusing to read symlink: {path}")
-    if not path.is_file():
-        raise OSError(f"not a regular file: {path}")
     fd = os.open(
         path,
         os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
     )
     try:
-        fh = os.fdopen(fd, "r", encoding="utf-8")
-    except Exception:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError(f"not a regular file: {path}")
+        if st.st_size > max_bytes:
+            raise OSError(f"input exceeds size cap ({st.st_size} > {max_bytes}): {path}")
+        chunks: list[bytes] = []
+        total = 0
+        while total <= max_bytes:
+            chunk = os.read(fd, min(65536, max_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        data = b"".join(chunks)
+    finally:
         os.close(fd)
-        raise
-    with fh:
-        return fh.read()
+    if len(data) > max_bytes:
+        raise OSError(f"input exceeds size cap after read ({max_bytes}): {path}")
+    return data.decode("utf-8")
 
 
 def _write_safely(path: Path, data: str) -> None:
     if path.is_symlink():
         raise OSError(f"refusing to write through symlink: {path}")
-    path.write_text(data, encoding="utf-8")
+    if not path.parent.exists():
+        raise OSError(f"parent directory does not exist: {path.parent}")
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if path.is_symlink():
+            raise OSError(f"refusing to write through symlink: {path}")
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:

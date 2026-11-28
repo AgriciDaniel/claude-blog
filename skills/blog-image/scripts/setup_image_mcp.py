@@ -373,29 +373,24 @@ def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
         )
     path = get_config_path(use_global, quiet=as_json)
 
-    # Safety: project mode must never write a literal key into a tracked file.
+    # Safety: project mode must never write a config into a git-tracked file.
     if not use_global and _is_git_tracked(path):
         gitignore = path.parent / ".gitignore"
-        ignored = ".mcp.json" in gitignore.read_text() if gitignore.exists() else False
-        if not ignored:
-            message = (
-                f"{path} is tracked by git and .gitignore does not exclude .mcp.json. "
-                f"Add '.mcp.json' to {gitignore} and run: git rm --cached .mcp.json, "
-                "or use --global to write to ~/.claude/settings.json instead."
-            )
-            if as_json:
-                emit_error(message, as_json, exit_code=2)
-            print(f"REFUSING: {path} is tracked by git and .gitignore does not exclude .mcp.json.")
-            print("Either:")
-            print(f"  1. Add '.mcp.json' to {gitignore} and run: git rm --cached .mcp.json")
-            print("  2. Use --global to write to ~/.claude/settings.json instead (recommended).")
-            sys.exit(2)
+        message = (
+            f"{path} is tracked by git. Untrack it first with `git rm --cached .mcp.json` "
+            f"and add '.mcp.json' to {gitignore}, or use --global to write to "
+            "~/.claude/settings.json instead."
+        )
+        if as_json:
+            emit_error(message, as_json, exit_code=2)
+        print(f"REFUSING: {message}")
+        sys.exit(2)
 
     config = load_config(path)
     config.setdefault("mcpServers", {})
 
-    # Project mode: env-expansion only. Global mode: literal value (file is user-private + chmod 600).
-    key_value = ENV_PLACEHOLDER if not use_global else api_key
+    # Both project and global modes use env-expansion so literal API keys are never persisted on disk.
+    key_value = ENV_PLACEHOLDER
 
     config["mcpServers"][MCP_NAME] = {
         "command": "npx",
@@ -413,7 +408,7 @@ def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
         "package": PINNED_PACKAGE,
         "model": DEFAULT_MODEL,
         "config": str(path),
-        "uses_env_placeholder": not use_global,
+        "uses_env_placeholder": True,
         "warning": (
             "Pinned package @ycse/nanobanana-mcp@1.1.1 only accepts preview image model IDs. "
             "Those preview IDs shut down on 2026-06-25 (https://ai.google.dev/gemini-api/docs/deprecations), "
@@ -504,7 +499,8 @@ def main() -> None:
             print("Image models may require a paid tier or billing-enabled project.")
             print()
             try:
-                api_key = input("Enter your Google AI API key: ")
+                import getpass
+                api_key = getpass.getpass("Enter your Google AI API key (input hidden): ")
             except (EOFError, KeyboardInterrupt):
                 emit_error("No input received. Provide --key-file or set GOOGLE_AI_API_KEY.", args.json)
 

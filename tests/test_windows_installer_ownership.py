@@ -400,7 +400,7 @@ def test_install_ps1_validates_git_inputs_and_guards_arguments() -> None:
     validator = _function(install, "Assert-ClaudeBlogGitInputs")
     assert main.index("Assert-ClaudeBlogGitInputs") < main.index("Invoke-ClaudeBlogGit $GitCommand")
     assert "^[A-Za-z0-9][A-Za-z0-9._/+@-]*$" in validator
-    assert "'^-'" in validator and "ext|fd" in validator
+    assert "'^-'" in validator and "::" in validator and "https://" in validator
     git_calls = re.findall(r'Invoke-ClaudeBlogGit \$GitCommand @\(([^)]*)\)', main)
     clone_calls = [call for call in git_calls if '"clone"' in call]
     assert len(clone_calls) == 2

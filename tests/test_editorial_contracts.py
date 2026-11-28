@@ -220,7 +220,9 @@ def test_docs_do_not_hotlink_or_scrape_stock_cdns() -> None:
 def test_markers_are_resolved_by_orchestrator_not_writer_agent() -> None:
     writer = _read("agents/blog-writer.md")
     assert "cannot call skills" in writer
-    assert re.search(r"Never write\s+or edit anything outside that folder", writer)
+    assert "no Write, Edit, or Bash tools" in writer
+    assert "- Write" not in writer.split("---", 2)[1]
+    assert "- Edit" not in writer.split("---", 2)[1]
     contract = _read("skills/blog/references/blog-delivery-contract.md")
     assert re.search(r"cannot call\s+skills or helpers", contract)
     write = _read("skills/blog-write/SKILL.md")

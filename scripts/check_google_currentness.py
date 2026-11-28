@@ -8,6 +8,7 @@ import json
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime
@@ -26,18 +27,32 @@ AUTOMATED_SOURCES = {
 
 
 RETRY_DELAY_SECONDS = 1.0
+MAX_FEED_BYTES = 5 * 1024 * 1024
+ALLOWED_FEED_HOSTS = frozenset({"status.search.google.com", "developers.google.com"})
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"Unexpected redirect to {newurl}", headers, fp)
 
 
 def _fetch(url: str, timeout: float) -> bytes:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in ALLOWED_FEED_HOSTS:
+        raise ValueError(f"Refusing non-allowlisted currentness feed URL: {url}")
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "claude-blog-currentness-check/1.0"},
     )
+    opener = urllib.request.build_opener(_NoRedirectHandler)
     # One retry on a network error absorbs a transient blip without hiding an outage.
     for attempt in range(2):
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return response.read()
+            with opener.open(request, timeout=timeout) as response:
+                data = response.read(MAX_FEED_BYTES + 1)
+                if len(data) > MAX_FEED_BYTES:
+                    raise ValueError(f"Feed response exceeded {MAX_FEED_BYTES} bytes: {url}")
+                return data
         except urllib.error.URLError:
             if attempt == 1:
                 raise

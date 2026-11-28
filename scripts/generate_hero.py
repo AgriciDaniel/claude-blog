@@ -65,13 +65,23 @@ from typing import Callable, Optional
 
 
 def _project_version() -> str:
-    """Read the package version from pyproject.toml."""
+    """Read the package version from pyproject.toml or installed skills/blog/SKILL.md."""
+    root = Path(__file__).resolve().parent.parent
     try:
-        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        text = (root / "pyproject.toml").read_text(encoding="utf-8")
+        match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        if match:
+            return match.group(1)
     except OSError:
-        return "0.0.0"
-    match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
-    return match.group(1) if match else "0.0.0"
+        pass
+    try:
+        skill = (root / "skills" / "blog" / "SKILL.md").read_text(encoding="utf-8")
+        match = re.search(r'^\s*version:\s*"?([0-9]+\.[0-9]+\.[0-9]+)"?', skill, re.MULTILINE)
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    return "0.0.0"
 
 
 OUTPUT_FILE_PREFIX = "hero"
@@ -181,15 +191,10 @@ def _resolve_public_url(url: str) -> tuple[bool, str | None, str | None, int | N
     host = parsed.hostname
     if not host:
         return False, "URL host missing", None, None, []
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
     try:
-        addr_str = socket.gethostbyname(host)
-    except socket.gaierror as e:
-        return False, f"DNS resolution failed: {e}", None, None, []
-    except Exception as e:
-        return False, f"DNS resolution failed: {e}", None, None, []
-    if _is_blocked_address(addr_str):
-        return False, f"resolved address is not public: {addr_str}", None, None, []
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError as e:
+        return False, f"URL port invalid: {e}", None, None, []
     try:
         infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as e:
@@ -371,10 +376,12 @@ def _fit_image_bytes(data: bytes, width: int, height: int) -> bytes:
     Both make the ladder skip this source; neither is a write error.
     """
     try:
-        from PIL import Image, ImageOps  # type: ignore
+        from PIL import Image, ImageFile, ImageOps  # type: ignore
     except ImportError as e:
         raise RuntimeError("Pillow is required to enforce --width/--height") from e
 
+    prev_truncated = ImageFile.LOAD_TRUNCATED_IMAGES
+    ImageFile.LOAD_TRUNCATED_IMAGES = False
     try:
         with Image.open(io.BytesIO(data)) as img:
             fmt = (img.format or "PNG").upper()
@@ -389,6 +396,8 @@ def _fit_image_bytes(data: bytes, width: int, height: int) -> bytes:
             return out.getvalue()
     except Exception as e:  # PIL raises OSError, ValueError, SyntaxError, DecompressionBombError, ...
         raise _ImageUnusable(f"image could not be decoded ({type(e).__name__}: {e})") from e
+    finally:
+        ImageFile.LOAD_TRUNCATED_IMAGES = prev_truncated
 
 
 HERO_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
@@ -742,26 +751,27 @@ def _try_unsplash(query: str, out_dir: Path, width: int, height: int) -> Optiona
     data = _http_get_json(f"{UNSPLASH_API}?{params}", headers={"Authorization": f"Client-ID {key}"})
     if not data or not data.get("results"):
         return None
-    item = data["results"][0]
-    img_url = item.get("urls", {}).get("regular")
-    if not img_url:
-        return None
-    img_bytes = _download_image(img_url)
-    if not img_bytes:
-        return None
-    try:
-        img_bytes = _fit_image_bytes(img_bytes, width, height)
-    except RuntimeError as e:
-        print(f"[image] {e}", file=sys.stderr)
-        return None
-    user = item.get("user", {})
-    credit = (
-        f'Photo by {user.get("name", "Unsplash contributor")} on Unsplash\n'
-        f'License: Unsplash License (free for commercial use, no attribution required but appreciated)\n'
-        f'Source: {item.get("links", {}).get("html", img_url)}\n'
-    )
-    hero_path = _write_hero(out_dir, img_bytes, credit)
-    return {"source": "unsplash", "path": str(hero_path)}
+    for item in data["results"][:5]:
+        img_url = item.get("urls", {}).get("regular")
+        if not img_url:
+            continue
+        img_bytes = _download_image(img_url)
+        if not img_bytes:
+            continue
+        try:
+            img_bytes = _fit_image_bytes(img_bytes, width, height)
+        except RuntimeError as e:
+            print(f"[image] {e}", file=sys.stderr)
+            continue
+        user = item.get("user", {})
+        credit = (
+            f'Photo by {user.get("name", "Unsplash contributor")} on Unsplash\n'
+            f'License: Unsplash License (free for commercial use, no attribution required but appreciated)\n'
+            f'Source: {item.get("links", {}).get("html", img_url)}\n'
+        )
+        hero_path = _write_hero(out_dir, img_bytes, credit)
+        return {"source": "unsplash", "path": str(hero_path)}
+    return None
 
 
 def _try_pexels(query: str, out_dir: Path, width: int, height: int) -> Optional[dict]:
@@ -772,25 +782,26 @@ def _try_pexels(query: str, out_dir: Path, width: int, height: int) -> Optional[
     data = _http_get_json(f"{PEXELS_API}?{params}", headers={"Authorization": key})
     if not data or not data.get("photos"):
         return None
-    item = data["photos"][0]
-    img_url = item.get("src", {}).get("large2x") or item.get("src", {}).get("large")
-    if not img_url:
-        return None
-    img_bytes = _download_image(img_url)
-    if not img_bytes:
-        return None
-    try:
-        img_bytes = _fit_image_bytes(img_bytes, width, height)
-    except RuntimeError as e:
-        print(f"[image] {e}", file=sys.stderr)
-        return None
-    credit = (
-        f'Photo by {item.get("photographer", "Pexels contributor")} on Pexels\n'
-        f'License: Pexels License (free for commercial use)\n'
-        f'Source: {item.get("url", img_url)}\n'
-    )
-    hero_path = _write_hero(out_dir, img_bytes, credit)
-    return {"source": "pexels", "path": str(hero_path)}
+    for item in data["photos"][:5]:
+        img_url = item.get("src", {}).get("large2x") or item.get("src", {}).get("large")
+        if not img_url:
+            continue
+        img_bytes = _download_image(img_url)
+        if not img_bytes:
+            continue
+        try:
+            img_bytes = _fit_image_bytes(img_bytes, width, height)
+        except RuntimeError as e:
+            print(f"[image] {e}", file=sys.stderr)
+            continue
+        credit = (
+            f'Photo by {item.get("photographer", "Pexels contributor")} on Pexels\n'
+            f'License: Pexels License (free for commercial use)\n'
+            f'Source: {item.get("url", img_url)}\n'
+        )
+        hero_path = _write_hero(out_dir, img_bytes, credit)
+        return {"source": "pexels", "path": str(hero_path)}
+    return None
 
 
 def _try_pixabay(query: str, out_dir: Path, width: int, height: int) -> Optional[dict]:
@@ -804,25 +815,26 @@ def _try_pixabay(query: str, out_dir: Path, width: int, height: int) -> Optional
     data = _http_get_json(f"{PIXABAY_API}?{params}")
     if not data or not data.get("hits"):
         return None
-    item = data["hits"][0]
-    img_url = item.get("largeImageURL") or item.get("webformatURL")
-    if not img_url:
-        return None
-    img_bytes = _download_image(img_url)
-    if not img_bytes:
-        return None
-    try:
-        img_bytes = _fit_image_bytes(img_bytes, width, height)
-    except RuntimeError as e:
-        print(f"[image] {e}", file=sys.stderr)
-        return None
-    credit = (
-        f'Image by {item.get("user", "Pixabay contributor")} on Pixabay\n'
-        f'License: Pixabay Content License (free for commercial use)\n'
-        f'Source: {item.get("pageURL", img_url)}\n'
-    )
-    hero_path = _write_hero(out_dir, img_bytes, credit)
-    return {"source": "pixabay", "path": str(hero_path)}
+    for item in data["hits"][:5]:
+        img_url = item.get("largeImageURL") or item.get("webformatURL")
+        if not img_url:
+            continue
+        img_bytes = _download_image(img_url)
+        if not img_bytes:
+            continue
+        try:
+            img_bytes = _fit_image_bytes(img_bytes, width, height)
+        except RuntimeError as e:
+            print(f"[image] {e}", file=sys.stderr)
+            continue
+        credit = (
+            f'Image by {item.get("user", "Pixabay contributor")} on Pixabay\n'
+            f'License: Pixabay Content License (free for commercial use)\n'
+            f'Source: {item.get("pageURL", img_url)}\n'
+        )
+        hero_path = _write_hero(out_dir, img_bytes, credit)
+        return {"source": "pixabay", "path": str(hero_path)}
+    return None
 
 
 def _try_premium_stock(topic: str, tags: list[str], out_dir: Path, width: int, height: int) -> Optional[dict]:
@@ -868,28 +880,29 @@ def _try_openverse(topic: str, tags: list[str], out_dir: Path, width: int, heigh
         print("[openverse] no results", file=sys.stderr)
         return None
 
-    item = data["results"][0]
-    img_url = item.get("url") or item.get("thumbnail")
-    if not img_url:
-        return None
-    img_bytes = _download_image(img_url)
-    if not img_bytes:
-        return None
-    try:
-        img_bytes = _fit_image_bytes(img_bytes, width, height)
-    except RuntimeError as e:
-        print(f"[image] {e}", file=sys.stderr)
-        return None
+    for item in data["results"][:5]:
+        img_url = item.get("url") or item.get("thumbnail")
+        if not img_url:
+            continue
+        img_bytes = _download_image(img_url)
+        if not img_bytes:
+            continue
+        try:
+            img_bytes = _fit_image_bytes(img_bytes, width, height)
+        except RuntimeError as e:
+            print(f"[image] {e}", file=sys.stderr)
+            continue
 
-    title = item.get("title") or "untitled"
-    creator = item.get("creator") or "Unknown"
-    license_name = (item.get("license") or "CC").upper()
-    source = item.get("source") or "openverse"
-    src_url = item.get("foreign_landing_url") or img_url
-    hero_path = _write_hero(
-        out_dir, img_bytes, f'"{title}" by {creator}\nLicense: {license_name}\nSource: {source}\nURL: {src_url}\n',
-    )
-    return {"source": "openverse", "creator": creator, "license": license_name, "path": str(hero_path)}
+        title = item.get("title") or "untitled"
+        creator = item.get("creator") or "Unknown"
+        license_name = (item.get("license") or "CC").upper()
+        source = item.get("source") or "openverse"
+        src_url = item.get("foreign_landing_url") or img_url
+        hero_path = _write_hero(
+            out_dir, img_bytes, f'"{title}" by {creator}\nLicense: {license_name}\nSource: {source}\nURL: {src_url}\n',
+        )
+        return {"source": "openverse", "creator": creator, "license": license_name, "path": str(hero_path)}
+    return None
 
 
 def main() -> int:

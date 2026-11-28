@@ -182,13 +182,11 @@ def remove_managed(root: Path, managed: dict[str, str]) -> None:
 def install(previous: dict[str, str] | None, incoming: dict[str, Path]) -> None:
     DEST.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=f".{DEST.name}.install-", dir=DEST.parent))
-    temporary.rmdir()
     backup = DEST.parent / f".{DEST.name}.backup-{uuid.uuid4().hex}"
     try:
-        if previous is None:
-            temporary.mkdir(mode=0o700)
-        else:
-            shutil.copytree(DEST, temporary, symlinks=True)
+        temporary.chmod(0o700)
+        if previous is not None:
+            shutil.copytree(DEST, temporary, symlinks=True, dirs_exist_ok=True)
             remove_managed(temporary, previous)
         managed_hashes: dict[str, str] = {}
         for rel, source in incoming.items():

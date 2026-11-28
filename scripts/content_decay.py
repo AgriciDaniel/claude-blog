@@ -448,7 +448,7 @@ def write_output(text: str, output_path: str | None) -> None:
     """Write text to a path or stdout."""
     if output_path:
         out = Path(output_path)
-        if out.exists() and out.is_symlink():
+        if out.is_symlink():
             raise ContentDecayError(f"Output path is a symlink: {out}")
         if not out.parent.exists():
             raise ContentDecayError(f"Output directory does not exist: {out.parent}")

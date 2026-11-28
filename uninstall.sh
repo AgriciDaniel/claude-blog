@@ -94,7 +94,44 @@ main() {
     if [ -n "${SCRIPT_DIR}" ] && [ -f "${SCRIPT_DIR}/scripts/installer_ownership.py" ]; then
         OWNERSHIP_ENGINE="${SCRIPT_DIR}/scripts/installer_ownership.py"
         OWNERSHIP_ARGS+=(--legacy-inventory "${SCRIPT_DIR}/data/legacy-install-ownership.json")
-    elif [ -f "${HOME}/.claude/scripts/installer_ownership.py" ]; then
+    elif [ ! -L "${MANIFEST}" ] && [ -f "${MANIFEST}" ] \
+        && [ ! -L "${HOME}/.claude/scripts/installer_ownership.py" ] \
+        && [ -f "${HOME}/.claude/scripts/installer_ownership.py" ]; then
+        # Verify the installed ownership engine against its v2 manifest SHA-256
+        # (matching uninstall.ps1) before executing it outside a repo checkout.
+        if ! python3 - "${MANIFEST}" "${HOME}/.claude/scripts/installer_ownership.py" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+manifest = Path(sys.argv[1])
+helper = Path(sys.argv[2])
+if manifest.is_symlink() or helper.is_symlink():
+    raise SystemExit("refusing symlinked manifest or ownership helper")
+try:
+    receipt = json.loads(manifest.read_text(encoding="utf-8"))
+except Exception as exc:
+    raise SystemExit(f"cannot verify standalone ownership helper: invalid v2 receipt ({exc})")
+if not isinstance(receipt, dict) or receipt.get("schema_version") != 2 or receipt.get("owner") != "claude-blog-unix-installer":
+    raise SystemExit("cannot verify standalone ownership helper: invalid v2 receipt header")
+entries = receipt.get("files")
+expected = None
+if isinstance(entries, dict):
+    rec = entries.get(str(helper))
+    if isinstance(rec, dict):
+        expected = rec.get("sha256")
+elif isinstance(entries, list):
+    for item in entries:
+        if isinstance(item, dict) and item.get("path") == "scripts/installer_ownership.py":
+            expected = item.get("sha256")
+            break
+if not isinstance(expected, str) or len(expected) != 64:
+    raise SystemExit("cannot verify standalone ownership helper: missing sha256 in v2 receipt")
+actual = hashlib.sha256(helper.read_bytes()).hexdigest()
+if actual != expected:
+    raise SystemExit("the installed ownership helper was modified; run uninstall.sh from the reviewed repository")
+PY
+        then
+            return 1
+        fi
         OWNERSHIP_ENGINE="${HOME}/.claude/scripts/installer_ownership.py"
     else
         echo "ERROR: ownership engine is unavailable; use uninstall.sh from the complete reviewed repository." >&2

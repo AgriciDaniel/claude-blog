@@ -79,8 +79,9 @@ That command only clears the counter; it runs no gates.
    roots and the nonce. The reviewer has no Write tool: it returns the report as
    text, and the **orchestrator saves that text verbatim to `D/review.md`** (no
    edits, no reformatting, no added or removed lines). The report contains
-   `Nonce: <hex>`, five category scores, the overall score, the P0 list and
-   `BLOCKING: true|false (reason)`.
+   `Nonce: <hex>`, five category scores, the overall score, the P0 list,
+   `BLOCKING: true|false (reason)`, and the required machine-readable
+   `<!-- review-verdict:v1 {...} -->` JSON block.
 6. **Gates.** `python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --draft "$D" --strict`
    (each failed full run counts toward the cap of 3; passing runs do not).
 7. **Loop.** If a gate blocks, fix the cause, then repeat from step 2 or 3 as
@@ -227,14 +228,21 @@ five gates with its own external review nonce after its last translation or
 localization change. A locale that has not passed remains a draft and must not
 be reported as complete or publication-ready.
 
-The blocking decision is emitted as the last line of the reviewer scorecard, in the format:
+The blocking decision is emitted at the end of the reviewer scorecard with a
+human-readable `BLOCKING: true|false (reason)` line followed by a single
+machine-readable `<!-- review-verdict:v1 {...} -->` JSON block:
 
 ```
-BLOCKING: true (Overall 87/100 below threshold; P0 on heuristic 5)
-BLOCKING: false (cleared review gate)
+BLOCKING: false (cleared review gate; 92/100 overall, no P0)
+<!-- review-verdict:v1
+{"schema_version": 1, "nonce": "<32-hex>", "blocking": false, "reason": "cleared review gate", "overall_score": 92, "categories": {"Content Quality": 28, "SEO Optimization": 23, "E-E-A-T Signals": 14, "Technical Elements": 13, "AI Citation Readiness": 14}, "p0_open": []}
+-->
 ```
 
-Machine-readable by `scripts/blog_preflight.py` so the orchestrator does not have to parse the human-readable scorecard.
+`scripts/blog_preflight.py` validates `review-verdict:v1` fail-closed (single
+block, unique JSON keys, integer category scores summing to `overall_score`,
+nonce match, empty `p0_open` when `blocking` is `false`, and consistency with
+outer prose). Legacy prose-only verdicts are rejected in v2.4.0+.
 
 The reviewer has no Write tool and returns its report as text. The orchestrator saves that text verbatim to `<draft-folder>/review.md` (step 5). Shown to the user on success ("here is why this passed") and on final failure ("here is why this is still blocked after 3 failed gate runs").
 

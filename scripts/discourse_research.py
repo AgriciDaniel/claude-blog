@@ -235,7 +235,7 @@ def _check_json_depth(obj: Any, max_depth: int, current: int = 0) -> None:
 def _validate_output_path(path_str: str) -> Path:
     """Validate an output path. Refuses overwriting symlinks; ensures parent dir exists."""
     out = Path(path_str)
-    if out.exists() and out.is_symlink():
+    if out.is_symlink():
         raise ValueError(
             f"Output path is a symlink; refusing to overwrite for safety: {out}"
         )
@@ -689,7 +689,7 @@ def render_inline_link(item: dict[str, Any]) -> str:
     raw_title = item.get("title") or item.get("platform") or "source"
     platform = item.get("platform", "")
     label = PLATFORM_LABELS.get(platform, platform.capitalize()) if platform else ""
-    name = _safe_link_text(raw_title)[:80]
+    name = _safe_link_text(raw_title[:80])
     if label and label.lower() not in name.lower():
         name = f"{name} ({_safe_link_text(label)})"
     safe_url = _safe_link_url(raw_url)
@@ -765,7 +765,7 @@ def _render_specifics(specifics: list[dict[str, Any]]) -> list[str]:
     lines = ["## Practitioner specifics (commands, configs, links)", ""]
     if specifics:
         for item in specifics:
-            snippet = _safe_snippet(item.get("snippet") or "")[:160]
+            snippet = _safe_snippet((item.get("snippet") or "")[:160])
             lines.append(f"- {render_inline_link(item)}: {snippet}")
     else:
         lines.append("- No concrete practitioner specifics surfaced in the window.")

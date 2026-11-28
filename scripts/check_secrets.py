@@ -68,6 +68,10 @@ FORBIDDEN_VALUE_PATTERNS = {
     "Anthropic key": re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}\b"),
     "GitHub token": re.compile(r"\b(?:ghp|github_pat)_[A-Za-z0-9_]{20,}\b"),
     "Google API key": re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
+    "Google OAuth client secret": re.compile(r"\bGOCSPX-[0-9A-Za-z_-]{20,}\b"),
+    "PyPI token": re.compile(r"\bpypi-[A-Za-z0-9_-]{30,}\b"),
+    "npm token": re.compile(r"\bnpm_[A-Za-z0-9]{30,}\b"),
+    "HuggingFace token": re.compile(r"\bhf_[A-Za-z0-9]{25,}\b"),
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
 }
 

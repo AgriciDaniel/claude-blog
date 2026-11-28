@@ -151,7 +151,7 @@ python3 "$BLOG_SCRIPT_DIR/discourse_research.py" \
   --input "$RESULTS_JSON" \
   --topic '<original topic>' \
   --days 30 \
-  --output "<chosen output path>"
+  --output '<chosen output path>'
 ```
 
 `discourse_research.py` has no topic-file option, so the topic is a

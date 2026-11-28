@@ -72,7 +72,7 @@ Run canonical analyzer output first and use it as the source of per-post scores:
 ```bash
 BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"
 case "$BLOG_SCRIPT_DIR" in /*) ;; *) echo "ERROR: script dir must be absolute" >&2; exit 1 ;; esac
-python3 "$BLOG_SCRIPT_DIR/analyze_blog.py" <blog-root> --batch --format json
+python3 "$BLOG_SCRIPT_DIR/analyze_blog.py" '<blog-root>' --batch --format json
 ```
 
 The analyzer returns `{"batch": true, "count": N, "results": [...]}` with the

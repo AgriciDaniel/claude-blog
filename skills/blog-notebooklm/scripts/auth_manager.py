@@ -47,9 +47,13 @@ def _harden_perms(path) -> None:
     from pathlib import Path
     p = Path(path)
     try:
+        if p.is_symlink():
+            return
         if p.is_dir():
             p.chmod(0o700)
             for child in p.rglob("*"):
+                if child.is_symlink():
+                    continue
                 try:
                     child.chmod(0o600 if child.is_file() else 0o700)
                 except OSError:
@@ -248,7 +252,7 @@ class AuthManager:
             # Clear entire browser state directory
             if self.browser_state_dir.exists():
                 shutil.rmtree(self.browser_state_dir)
-                self.browser_state_dir.mkdir(parents=True, exist_ok=True)
+                ensure_private_dir(self.browser_state_dir)
                 print("  ✅ Cleared browser data")
 
             return True

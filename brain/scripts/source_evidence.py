@@ -138,8 +138,19 @@ def lifecycle(source: dict[str, Any]) -> str:
     return source.get("status", "active")
 
 
+def _default_as_of() -> date:
+    """Return CLAUDE_BLOG_BRAIN_AS_OF (YYYY-MM-DD) when set, else date.today()."""
+    import os
+    raw = os.environ.get("CLAUDE_BLOG_BRAIN_AS_OF", "").strip()
+    if raw:
+        parsed = day(raw)
+        if parsed is not None:
+            return parsed
+    return date.today()
+
+
 def source_errors(source: dict[str, Any], *, as_of: date | None = None) -> list[str]:
-    as_of = as_of or date.today()
+    as_of = as_of or _default_as_of()
     errors: list[str] = []
     state = lifecycle(source)
     if not isinstance(state, str) or state not in LIFECYCLES:

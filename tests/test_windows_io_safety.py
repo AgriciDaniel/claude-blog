@@ -183,7 +183,7 @@ def test_analyze_readability_falls_back_when_textstat_errors_offline(
         def flesch_reading_ease(_text: str) -> float:
             raise LookupError("Resource cmudict not found (offline)")
 
-    monkeypatch.setattr(analyze_mod, "textstat", _OfflineTextstat())
+    monkeypatch.setattr(analyze_mod, "textstat", _OfflineTextstat(), raising=False)
     sample = (
         "Clear engineering writing states the problem, shows the evidence, and "
         "explains the tradeoff in direct language. Short paragraphs keep complex "

@@ -125,7 +125,13 @@ install_python_dependencies() {
         return 0
     fi
     echo "→ Installing Python dependencies..."
-    local pip_args=(--quiet -r "${requirements}")
+    local pip_args=(--quiet)
+    local lock_file="${requirements%.txt}.lock"
+    if [ -f "${lock_file}" ]; then
+        pip_args+=(--require-hashes -r "${lock_file}")
+    else
+        pip_args+=(-r "${requirements}")
+    fi
     local in_venv=0
     if python3 -c 'import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)' >/dev/null 2>&1; then
         in_venv=1
@@ -153,7 +159,7 @@ install_python_dependencies() {
 print_venv_help() {
     echo "  Install the extras in a virtual environment instead (never with sudo):"
     echo "    python3 -m venv ~/.claude-blog-venv"
-    echo "    ~/.claude-blog-venv/bin/python -m pip install -r requirements.txt"
+    echo "    ~/.claude-blog-venv/bin/python -m pip install --require-hashes -r requirements.lock"
     echo "  Run the helper scripts with ~/.claude-blog-venv/bin/python, or activate it first."
     echo "  To skip this step on later runs: CLAUDE_BLOG_SKIP_PIP=1 ./install.sh"
 }
@@ -214,8 +220,8 @@ main() {
             echo "ERROR: CLAUDE_BLOG_REF must be a commit SHA, tag or branch name (got '${ref}')." >&2
             return 1
         fi
-        if [[ "${url}" == -* || "${url}" == ext::* || "${url}" == fd::* ]] || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]'; then
-            echo "ERROR: CLAUDE_BLOG_URL must be a normal git URL (got an unsafe value)." >&2
+        if [[ "${url}" == -* || "${url}" == *::* || "${url}" == http://* || "${url}" == git://* ]] || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+            echo "ERROR: CLAUDE_BLOG_URL must be an https:// URL or local repository path (got an unsafe value)." >&2
             return 1
         fi
         echo "→ Cloning claude-blog from ${repo} (${ref})..."

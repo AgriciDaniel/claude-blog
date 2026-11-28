@@ -60,6 +60,7 @@ import re
 import stat
 import sys
 import tempfile
+import unicodedata
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -100,15 +101,16 @@ GLOBAL_ATTRS = frozenset({"class", "id", "role", "aria-label"})
 ALLOWED_ATTRS = {
     "a": frozenset({"href", "title", "rel", "target"}),
     "img": frozenset({"src", "alt", "title", "width", "height", "loading", "decoding"}),
-    "svg": frozenset({"viewbox", "width", "height", "xmlns", "fill", "stroke"}),
-    "path": frozenset({"d", "fill", "stroke", "stroke-width"}),
-    "rect": frozenset({"x", "y", "width", "height", "rx", "ry", "fill", "stroke"}),
-    "circle": frozenset({"cx", "cy", "r", "fill", "stroke"}),
-    "line": frozenset({"x1", "x2", "y1", "y2", "stroke", "stroke-width"}),
-    "polyline": frozenset({"points", "fill", "stroke", "stroke-width"}),
-    "polygon": frozenset({"points", "fill", "stroke", "stroke-width"}),
-    "text": frozenset({"x", "y", "fill", "font-size", "text-anchor"}),
-    "tspan": frozenset({"x", "y", "dx", "dy", "fill", "font-size"}),
+    "svg": frozenset({"viewbox", "width", "height", "xmlns", "fill", "stroke", "aria-labelledby", "opacity"}),
+    "g": frozenset({"fill", "stroke", "opacity", "fill-opacity", "stroke-opacity"}),
+    "path": frozenset({"d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "stroke-opacity"}),
+    "rect": frozenset({"x", "y", "width", "height", "rx", "ry", "fill", "stroke", "opacity", "fill-opacity", "stroke-opacity"}),
+    "circle": frozenset({"cx", "cy", "r", "fill", "stroke", "opacity", "fill-opacity", "stroke-opacity"}),
+    "line": frozenset({"x1", "x2", "y1", "y2", "stroke", "stroke-width", "stroke-linecap", "opacity", "stroke-opacity"}),
+    "polyline": frozenset({"points", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "stroke-opacity"}),
+    "polygon": frozenset({"points", "fill", "stroke", "stroke-width", "opacity", "fill-opacity", "stroke-opacity"}),
+    "text": frozenset({"x", "y", "fill", "font-size", "font-weight", "text-anchor", "opacity"}),
+    "tspan": frozenset({"x", "y", "dx", "dy", "fill", "font-size", "font-weight", "opacity"}),
     "td": frozenset({"colspan", "rowspan"}),
     "th": frozenset({"colspan", "rowspan", "scope"}),
 }
@@ -332,6 +334,67 @@ def _validate_hero_filename(name: str) -> str:
     return name
 
 
+def _unquote_yaml_scalar(raw: str) -> str:
+    """Strip one matching pair of outer YAML quotes without corrupting inner quotes."""
+    val = raw.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        inner = val[1:-1]
+        if val[0] == '"':
+            inner = inner.replace('\\"', '"').replace('\\\\', '\\')
+        else:
+            inner = inner.replace("''", "'")
+        return inner
+    return val
+
+
+def _parse_inline_yaml_list(raw: str) -> list[str]:
+    """Parse an inline YAML flow sequence such as ["a", "b", "c"]."""
+    inner = raw.strip()[1:-1].strip()
+    if not inner:
+        return []
+    items: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for ch in inner:
+        if escaped:
+            buf.append(ch)
+            escaped = False
+            continue
+        if quote == '"' and ch == "\\":
+            buf.append(ch)
+            escaped = True
+            continue
+        if quote is not None:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+            continue
+        if ch in ('"', "'"):
+            quote = ch
+            buf.append(ch)
+        elif ch == ",":
+            item = _unquote_yaml_scalar("".join(buf))
+            if item:
+                items.append(item)
+            buf = []
+        else:
+            buf.append(ch)
+    tail = _unquote_yaml_scalar("".join(buf))
+    if tail:
+        items.append(tail)
+    return items
+
+
+def _heading_slugify(value: str, separator: str = "-") -> str:
+    """GitHub/blog_hygiene-compatible ASCII heading slugifier."""
+    text = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    text = text.lower()
+    text = re.sub(r"[^\w\s-]", "", text)
+    text = re.sub(r"[\s_]+", separator, text).strip(separator)
+    return text or "section"
+
+
 def _parse_frontmatter(raw: str) -> tuple[dict, str]:
     """Minimal YAML frontmatter parser. Supports flat key: value and simple lists."""
     if not raw.startswith("---"):
@@ -347,7 +410,7 @@ def _parse_frontmatter(raw: str) -> tuple[dict, str]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if line.startswith("  - ") and current_list_key:
-            fm.setdefault(current_list_key, []).append(line[4:].strip().strip('"').strip("'"))
+            fm.setdefault(current_list_key, []).append(_unquote_yaml_scalar(line[4:]))
             continue
         if ":" in line:
             key, _, value = line.partition(":")
@@ -356,9 +419,12 @@ def _parse_frontmatter(raw: str) -> tuple[dict, str]:
             if not value:
                 current_list_key = key
                 fm[key] = []
+            elif value.startswith("[") and value.endswith("]"):
+                current_list_key = None
+                fm[key] = _parse_inline_yaml_list(value)
             else:
                 current_list_key = None
-                fm[key] = value.strip('"').strip("'")
+                fm[key] = _unquote_yaml_scalar(value)
     return fm, body
 
 
@@ -368,7 +434,13 @@ def _markdown_to_html(body: str) -> str:
     emphasis, lists, blockquotes, hr, images)."""
     try:
         import markdown  # type: ignore
-        return _sanitize_body_html(markdown.markdown(body, extensions=["extra", "sane_lists"]))
+        return _sanitize_body_html(
+            markdown.markdown(
+                body,
+                extensions=["extra", "sane_lists", "toc"],
+                extension_configs={"toc": {"slugify": _heading_slugify}},
+            )
+        )
     except ImportError:
         return _sanitize_body_html(_stdlib_markdown(body))
 
@@ -381,6 +453,7 @@ def _stdlib_markdown(body: str) -> str:
     para_buf: list[str] = []
     in_list = False
     list_tag = "ul"
+    seen_slugs: dict[str, int] = {}
 
     def flush_para():
         if para_buf:
@@ -419,7 +492,11 @@ def _stdlib_markdown(body: str) -> str:
             flush_para()
             flush_list()
             level = len(h.group(1))
-            out.append(f"<h{level}>{_inline(h.group(2))}</h{level}>")
+            base_slug = _heading_slugify(re.sub(r"[*_`~]", "", h.group(2)))
+            count = seen_slugs.get(base_slug, 0)
+            seen_slugs[base_slug] = count + 1
+            slug = base_slug if count == 0 else f"{base_slug}_{count}"
+            out.append(f'<h{level} id="{html_lib.escape(slug, quote=True)}">{_inline(h.group(2))}</h{level}>')
             continue
         if stripped.startswith("> "):
             flush_para()
@@ -674,7 +751,10 @@ def _parse_iso_when(value: str):
     try:
         if len(text) == 10:
             return datetime.fromisoformat(text)
-        return datetime.fromisoformat(text.replace("Z", "+00:00")).replace(tzinfo=None)
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
     except ValueError:
         return None
 
@@ -854,9 +934,17 @@ def _render_pdf_to_path(html_path: Path, out_pdf: Path, engine: str) -> bool:
             return False
         if parsed.scheme == "file":
             try:
-                path = Path(urllib.request.url2pathname(parsed.path)).resolve()
-                path.relative_to(asset_root)
-                return not path.is_symlink()
+                raw_path = Path(urllib.request.url2pathname(parsed.path))
+                if raw_path.is_symlink():
+                    return False
+                path = raw_path.resolve()
+                rel = path.relative_to(asset_root)
+                probe = asset_root
+                for part in rel.parts:
+                    probe = probe / part
+                    if probe.is_symlink():
+                        return False
+                return True
             except ValueError:
                 return False
         return parsed.scheme in ("", "about", "data")
@@ -874,15 +962,19 @@ def _render_pdf_to_path(html_path: Path, out_pdf: Path, engine: str) -> bool:
             try:
                 with sync_playwright() as p:
                     browser = p.chromium.launch()
-                    page = browser.new_page()
+                    context = browser.new_context(service_workers="block")
+                    page = context.new_page()
                     def route_guard(route):
                         if _local_asset_allowed(route.request.url):
                             route.continue_()
                         else:
                             route.abort()
                     page.route("**/*", route_guard)
+                    if hasattr(page, "route_web_socket"):
+                        page.route_web_socket("**/*", lambda ws: ws.close())
                     page.goto(html_path.resolve().as_uri(), wait_until="networkidle")
                     page.pdf(path=str(out_pdf), format="A4", print_background=True)
+                    context.close()
                     browser.close()
                 return True
             except Exception as e:

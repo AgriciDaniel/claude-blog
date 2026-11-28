@@ -207,18 +207,36 @@ def _top_high_severity_issues(
     return [issue for issue in issues if issue.get("severity") == "high"][:limit]
 
 
-def _safe_analyze_file(path: Path) -> dict[str, Any]:
+def _safe_analyze_file(
+    path: Path,
+    lang: str | None = None,
+    primary_source_domains: list[str] | None = None,
+) -> dict[str, Any]:
     """Run the shared analyzer and convert file read failures into JSON errors."""
     try:
-        return analyze_blog.analyze_file(str(path))
+        if lang is None and not primary_source_domains:
+            return analyze_blog.analyze_file(str(path))
+        return analyze_blog.analyze_file(
+            str(path),
+            lang_override=lang,
+            primary_source_domains=primary_source_domains,
+        )
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         return {"error": f"Could not analyze {path}: {exc}"}
 
 
-def analyze_post(file_path: str | Path, threshold: int) -> dict[str, Any]:
+def analyze_post(
+    file_path: str | Path,
+    threshold: int,
+    lang: str | None = None,
+    primary_source_domains: list[str] | None = None,
+) -> dict[str, Any]:
     """Analyze a selected post and return gate-oriented result data."""
     path = Path(file_path)
-    result = _safe_analyze_file(path)
+    if lang is None and not primary_source_domains:
+        result = _safe_analyze_file(path)
+    else:
+        result = _safe_analyze_file(path, lang=lang, primary_source_domains=primary_source_domains)
     error_message = result.get("error")
     if "error" not in result and not _frontmatter_ok(path):
         error_message = MISSING_FRONTMATTER
@@ -375,6 +393,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also check Markdown and MDX files staged in Git",
     )
+    parser.add_argument(
+        "--lang",
+        default=None,
+        help="Explicit language profile override forwarded to analyze_blog.py",
+    )
+    parser.add_argument(
+        "--primary-source-domain",
+        action="append",
+        default=None,
+        help="Opt-in authoritative domain forwarded to analyze_blog.py (repeatable)",
+    )
     return parser
 
 
@@ -421,7 +450,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             skipped[path] = reason
     selected = _dedupe(selected)
-    results = [analyze_post(path, args.threshold) for path in selected]
+    results = [
+        analyze_post(
+            path,
+            args.threshold,
+            lang=getattr(args, "lang", None),
+            primary_source_domains=getattr(args, "primary_source_domain", None),
+        )
+        for path in selected
+    ]
     results.extend(problems)
     failures = [result for result in results if not result["passed"]]
 

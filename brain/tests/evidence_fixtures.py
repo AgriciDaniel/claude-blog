@@ -26,7 +26,8 @@ def captured_evidence_root(tmp_path, monkeypatch):
 def reviewed_source(source_id="source-alpha", url="https://developers.google.com/search/docs/alpha"):
     if source_evidence.BRAIN_ROOT == ROOT:
         raise AssertionError("reviewed_source requires the disposable captured_evidence_root fixture")
-    today = date.today().isoformat()
+    base_day = source_evidence._default_as_of()
+    today = base_day.isoformat()
     artifact = {
         "schema": source_evidence.EXCERPT_SCHEMA, "document_url": url.split("#", 1)[0],
         "normalized_full_document_sha256": FIXTURE_FULL_HASH,
@@ -45,7 +46,7 @@ def reviewed_source(source_id="source-alpha", url="https://developers.google.com
         "source_type": "official", "confidence": "high", "status": "active",
         "claims": ["Reviewed scoped source claim."], "supports_claims": ["Reviewed scoped source claim."],
         "retrieved": today, "last_verified": today,
-        "refresh_due": (date.today() + timedelta(days=30)).isoformat(),
+        "refresh_due": (max(base_day, date.today()) + timedelta(days=30)).isoformat(),
         "verification": {
             "decision": "confirmed_by_manual_review", "reviewed_on": today,
             "normalized_content_sha256": FIXTURE_FULL_HASH, "final_url": url,

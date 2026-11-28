@@ -188,7 +188,7 @@ def test_nlp_refused_without_allow_paid(monkeypatch, capsys):
     called = []
     monkeypatch.setattr(module, "analyze_text", lambda *a, **k: called.append(1) or {})
     code, out, err = run_main(module, ["--text", "hello world", "--json"], capsys, monkeypatch)
-    assert code == 0
+    assert code == 1
     assert called == []
     assert "--allow-paid" in json.loads(out)["error"]
 
@@ -203,11 +203,18 @@ def test_gsc_nov16_filters_and_untrusted_notice(monkeypatch):
     }
     groups = gsc.build_filter_groups(
         filters=[parsed],
-        filter_lists=[("query", ["claude blog", "seo guide"])],
+        filter_lists=[
+            ("query", ["claude blog", "seo guide"]),
+            ("page", ["https://example.com/a?x=1&y=2#top", "https://example.com/b.html"]),
+        ],
     )
-    assert len(groups) == 2
+    assert len(groups) == 3
     assert groups[1]["filters"][0]["operator"] == "includingRegex"
-    assert "claude\\ blog|seo\\ guide" in groups[1]["filters"][0]["expression"]
+    # RE2 rejects unnecessary escapes like "\ " or "\&" or "\#"
+    assert groups[1]["filters"][0]["expression"] == "^(?:claude blog|seo guide)$"
+    page_expr = groups[2]["filters"][0]["expression"]
+    assert r"\ " not in page_expr and r"\&" not in page_expr and r"\#" not in page_expr
+    assert r"\?" in page_expr and r"\." in page_expr
     with pytest.raises(ValueError):
         gsc.parse_filter_spec("query:badop:foo")
 

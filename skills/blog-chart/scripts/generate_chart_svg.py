@@ -472,7 +472,19 @@ def render_figure(config: dict, output_format: str = "html") -> str:
 
 
 def to_mdx(markup: str) -> str:
-    """Convert common SVG attributes for JSX or MDX contexts."""
+    """Convert common SVG attributes and escape JSX expression delimiters for MDX."""
+    style_blocks: list[str] = []
+
+    def _stash_style(match: re.Match[str]) -> str:
+        css_body = match.group(1).replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
+        token = f"__MDX_STYLE_BLOCK_{len(style_blocks)}__"
+        style_blocks.append(f"<style>{{`{css_body}`}}</style>")
+        return token
+
+    markup = re.sub(r"<style>(.*?)</style>", _stash_style, markup, flags=re.DOTALL)
+    # Escape { and } in text/attribute content so untrusted strings cannot inject JSX expressions.
+    markup = markup.replace("{", "&#123;").replace("}", "&#125;")
+
     replacements = {
         "class=": "className=",
         "text-anchor": "textAnchor",
@@ -485,6 +497,8 @@ def to_mdx(markup: str) -> str:
     for old, new in replacements.items():
         markup = markup.replace(old, new)
     markup = re.sub(r'style="([^"]*)"', style_attr_to_jsx, markup)
+    for idx, block in enumerate(style_blocks):
+        markup = markup.replace(f"__MDX_STYLE_BLOCK_{idx}__", block)
     return markup
 
 
@@ -519,7 +533,7 @@ def reject_symlink_path(path: Path, root: Path) -> None:
         parts.append(current)
         current = current.parent
     for candidate in parts:
-        if candidate.exists() and candidate.is_symlink():
+        if candidate.is_symlink():
             raise ChartError(f"Refusing symlink path: {candidate}")
 
 
@@ -670,7 +684,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.output:
             output_path = resolve_under_root(args.output, root, must_exist=False)
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            if output_path.exists() and output_path.is_symlink():
+            if output_path.is_symlink():
                 raise ChartError(f"Refusing symlink output: {output_path}")
             write_text_atomic_no_follow(output_path, markup + os.linesep)
             result["output"] = output_display_path(args.output, output_path, root)
@@ -678,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
             result["content"] = markup
         emit(result, args.json)
         return 0
-    except (ChartError, OSError) as exc:
+    except (ChartError, OSError, ValueError) as exc:
         emit({"status": "error", "error": str(exc)}, args.json)
         return 1
 

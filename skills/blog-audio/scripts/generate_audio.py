@@ -839,6 +839,25 @@ def main():
         output_result(result, args.json)
         return 1
 
+    # Validate output targets BEFORE making any billed Gemini TTS API calls.
+    try:
+        if args.output:
+            output_path = resolve_output_path(args.output)
+        else:
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output_path = resolve_output_path(f"audio_{ts}.mp3")
+        wants_mp3 = output_path.suffix.lower() in (".mp3", "")
+        if wants_mp3:
+            mp3_path = resolve_output_path(str(output_path.with_suffix(".mp3")))
+            fallback_wav_path = resolve_output_path(str(output_path.with_suffix(".wav")))
+        else:
+            mp3_path = None
+            fallback_wav_path = resolve_output_path(str(output_path.with_suffix(".wav")))
+    except (OSError, ValueError) as e:
+        result = {"status": "error", "error": f"Output path rejected: {e}"}
+        output_result(result, args.json)
+        return 1
+
     # Generate audio
     try:
         from google import genai
@@ -864,33 +883,30 @@ def main():
     duration_human = f"{duration_min}:{duration_sec:02d}"
 
     try:
-        # Determine output path
-        if args.output:
-            output_path = resolve_output_path(args.output)
+        if wants_mp3 and mp3_path is not None:
+            # Stage intermediate WAV in a unique temp file so an existing <stem>.wav is never clobbered.
+            fd, tmp_wav_name = tempfile.mkstemp(prefix=".tts_", suffix=".wav", dir=str(mp3_path.parent))
+            os.close(fd)
+            tmp_wav_path = Path(tmp_wav_name)
+            try:
+                atomic_write_wav(pcm_data, tmp_wav_path)
+                if wav_to_mp3(tmp_wav_path, mp3_path):
+                    final_path = mp3_path
+                    final_format = "mp3"
+                else:
+                    if not args.json:
+                        print("  Warning: FFmpeg not found. Output is WAV (install ffmpeg for MP3).")
+                    atomic_write_wav(pcm_data, fallback_wav_path)
+                    final_path = fallback_wav_path
+                    final_format = "wav"
+            finally:
+                try:
+                    tmp_wav_path.unlink()
+                except OSError:
+                    pass
         else:
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_path = resolve_output_path(f"audio_{ts}.mp3")
-
-        # Write WAV, then convert to MP3
-        wav_path = resolve_output_path(str(output_path.with_suffix(".wav")))
-        atomic_write_wav(pcm_data, wav_path)
-
-        final_format = "wav"
-        final_path = wav_path
-
-        if output_path.suffix.lower() in (".mp3", ""):
-            mp3_path = resolve_output_path(str(output_path.with_suffix(".mp3")))
-            if wav_to_mp3(wav_path, mp3_path):
-                wav_path.unlink()  # Remove generated WAV after MP3 succeeds
-                final_path = mp3_path
-                final_format = "mp3"
-            else:
-                if not args.json:
-                    print("  Warning: FFmpeg not found. Output is WAV (install ffmpeg for MP3).")
-                final_path = wav_path
-                final_format = "wav"
-        elif output_path.suffix.lower() == ".wav":
-            final_path = wav_path
+            atomic_write_wav(pcm_data, fallback_wav_path)
+            final_path = fallback_wav_path
             final_format = "wav"
     except (OSError, ValueError) as e:
         result = {"status": "error", "error": f"Output path rejected: {e}"}

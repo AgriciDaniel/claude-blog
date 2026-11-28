@@ -162,7 +162,9 @@ def test_single_key_file_writes_only_the_key_with_mode_600(tmp_path):
     assert result.returncode == 0, result.stdout
     settings = tmp_path / ".claude" / "settings.json"
     config = json.loads(settings.read_text())
-    assert config["mcpServers"]["nanobanana-mcp"]["env"]["GOOGLE_AI_API_KEY"] == GOOGLE_KEY
+    # Never persist literal API keys into ~/.claude/settings.json; always use env expansion.
+    assert config["mcpServers"]["nanobanana-mcp"]["env"]["GOOGLE_AI_API_KEY"] == "${GOOGLE_AI_API_KEY}"
+    assert GOOGLE_KEY not in settings.read_text()
     assert "comment" not in settings.read_text()
     assert stat.S_IMODE(settings.stat().st_mode) == 0o600
     assert "generate_hero.py" in json.loads(result.stdout)["warning"]

@@ -33,9 +33,13 @@ def _harden_perms(path) -> None:
     """
     p = Path(path)
     try:
+        if p.is_symlink():
+            return
         if p.is_dir():
             p.chmod(0o700)
             for child in p.rglob("*"):
+                if child.is_symlink():
+                    continue
                 try:
                     child.chmod(0o600 if child.is_file() else 0o700)
                 except OSError:

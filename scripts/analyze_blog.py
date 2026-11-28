@@ -47,13 +47,23 @@ from typing import Any
 
 
 def _project_version() -> str:
-    """Read the package version from pyproject.toml."""
+    """Read the package version from pyproject.toml or installed skills/blog/SKILL.md."""
+    root = Path(__file__).resolve().parent.parent
     try:
-        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        text = (root / "pyproject.toml").read_text(encoding="utf-8")
+        match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        if match:
+            return match.group(1)
     except OSError:
-        return "0.0.0"
-    match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
-    return match.group(1) if match else "0.0.0"
+        pass
+    try:
+        skill = (root / "skills" / "blog" / "SKILL.md").read_text(encoding="utf-8")
+        match = re.search(r'^\s*version:\s*"?([0-9]+\.[0-9]+\.[0-9]+)"?', skill, re.MULTILINE)
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    return "0.0.0"
 
 
 # ---------------------------------------------------------------------------
@@ -64,6 +74,7 @@ try:
     import textstat
     HAS_TEXTSTAT = True
 except ImportError:
+    textstat = None  # type: ignore[assignment]
     HAS_TEXTSTAT = False
 
 try:
@@ -278,7 +289,7 @@ def _read_safely(path: Path, max_bytes: int = MAX_INPUT_BYTES) -> str:
         os.close(fd)
     if len(data) > max_bytes:
         raise ValueError(f"input exceeds size cap after read ({max_bytes}): {path}")
-    return data.decode("utf-8")
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _load_language_profiles() -> dict[str, dict[str, Any]]:
@@ -321,7 +332,7 @@ LANGUAGE_PROFILES: dict[str, dict[str, Any]] = _load_language_profiles()
 def _safe_write_text(path: str | Path, text: str) -> None:
     """Write output atomically and refuse symlink targets."""
     out = Path(path)
-    if out.exists() and out.is_symlink():
+    if out.is_symlink():
         raise ValueError(f"output path is a symlink: {out}")
     if not out.parent.exists():
         raise ValueError(f"output directory does not exist: {out.parent}")
@@ -1234,13 +1245,12 @@ def analyze_transition_words(text: str, language: str = 'en') -> dict[str, Any]:
 
     profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES['en'])
     transitions = profile.get('transition_words', TRANSITION_WORDS)
+    compiled = [re.compile(rf'(?<!\w){re.escape(tw.lower())}(?!\w)', re.UNICODE) for tw in transitions if tw]
     lower_sentences = [s.lower() for s in sentences]
     transition_count = 0
     for s in lower_sentences:
-        for tw in transitions:
-            if tw in s:
-                transition_count += 1
-                break  # count each sentence once
+        if any(pat.search(s) for pat in compiled):
+            transition_count += 1
 
     return {
         'transition_count': transition_count,
@@ -2664,6 +2674,13 @@ def main(args: argparse.Namespace) -> None:
         lang_override=lang_override,
         primary_source_domains=primary_source_domains,
     )
+
+    if 'error' in result:
+        if fmt == 'json':
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"ERROR: {result['error']}", file=sys.stderr)
+        sys.exit(1)
 
     # Category detail mode
     if category:

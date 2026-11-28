@@ -60,7 +60,7 @@ number. Resolve the helper from the trusted absolute install root documented in
 ```bash
 BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"
 case "$BLOG_SCRIPT_DIR" in /*) ;; *) echo "ERROR: script dir must be absolute" >&2; exit 1 ;; esac
-python3 "$BLOG_SCRIPT_DIR/analyze_blog.py" "<file>" --format json
+python3 "$BLOG_SCRIPT_DIR/analyze_blog.py" '<file>' --format json
 ```
 
 Flags of `analyze_blog.py` (from its argparse):
@@ -262,7 +262,7 @@ Rubric JSON schema:
 
 ### Step 4.6: Optional Cognitive Load Heatmap (--cognitive-load)
 
-When `--cognitive-load` is passed, run `python3 "$BLOG_SCRIPT_DIR/cognitive_load.py" <file> --format json` and embed the result under a `cognitive_load` field in JSON output, or append a `### Cognitive Load Heatmap` markdown section in markdown output. See `${CLAUDE_SKILL_DIR}/../blog/references/cognitive-load.md` for thresholds and interpretation.
+When `--cognitive-load` is passed, run `python3 "$BLOG_SCRIPT_DIR/cognitive_load.py" '<file>' --format json` and embed the result under a `cognitive_load` field in JSON output, or append a `### Cognitive Load Heatmap` markdown section in markdown output. See `${CLAUDE_SKILL_DIR}/../blog/references/cognitive-load.md` for thresholds and interpretation.
 
 ### Step 5: Generate Report
 

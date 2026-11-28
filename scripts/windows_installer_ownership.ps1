@@ -503,6 +503,7 @@ function Restore-CBTransaction($ProfileRoot, $AllRelative, $Backed, $ManifestPat
     }
     if ($ManageManifest) {
         try {
+            Assert-CBProfilePath $ProfileRoot $ManifestPath
             if (Test-Path -LiteralPath $ManifestPath -PathType Leaf) { Remove-Item -LiteralPath $ManifestPath -Force }
             if ($ManifestBackup) {
                 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ManifestPath) | Out-Null

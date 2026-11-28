@@ -506,7 +506,7 @@ def main():
         )
         if args.json:
             print(json.dumps({"error": err_msg}, indent=2))
-            return
+            sys.exit(1)
         print(f"Error: {err_msg}", file=sys.stderr)
         sys.exit(1)
 
