@@ -884,6 +884,7 @@ def main():
 
     try:
         if wants_mp3 and mp3_path is not None:
+            mp3_path.parent.mkdir(parents=True, exist_ok=True)
             # Stage intermediate WAV in a unique temp file so an existing <stem>.wav is never clobbered.
             fd, tmp_wav_name = tempfile.mkstemp(prefix=".tts_", suffix=".wav", dir=str(mp3_path.parent))
             os.close(fd)

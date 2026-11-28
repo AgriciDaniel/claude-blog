@@ -104,7 +104,8 @@ rules; preserve it explicitly when uninstalling if it is still needed.
 BLOG_SKILLS_DIR="${CLAUDE_BLOG_SKILLS_DIR:-${CLAUDE_SKILL_DIR}/..}"
 case "$BLOG_SKILLS_DIR" in /*) ;; *) echo "ERROR: skills dir must be absolute" >&2; exit 1 ;; esac
 AUDIO_RUN="$BLOG_SKILLS_DIR/blog-audio/scripts/run.py"
-python3 "$AUDIO_RUN" generate_audio.py --text-file blog_audio_prepared.txt --voice Charon --model flash38 --json
+# Use --dry-run to preview without billing, or add --allow-paid after user consent
+python3 "$AUDIO_RUN" generate_audio.py --text-file blog_audio_prepared.txt --voice Charon --model flash38 --allow-paid --json
 ```
 
 Put prepared narration in a file and pass `--text-file`. If you must use
@@ -225,21 +226,23 @@ If the user chose a voice, use it. Otherwise, recommend based on mode:
 Write the prepared text to a file under the working directory, then call:
 
 ```bash
-# Single voice (summary or full mode)
+# Single voice (summary or full mode; pass --allow-paid only after user consent)
 python3 "$AUDIO_RUN" generate_audio.py \
   --text-file blog_audio_prepared.txt \
   --voice Charon \
   --model flash38 \
   --output audio/post-slug.mp3 \
+  --allow-paid \
   --json
 
-# Two voices (dialogue mode)
+# Two voices (dialogue mode; pass --allow-paid only after user consent)
 python3 "$AUDIO_RUN" generate_audio.py \
   --text-file blog_audio_dialogue.txt \
   --voice Puck \
   --voice2 Kore \
   --model flash38 \
   --output audio/post-slug-dialogue.mp3 \
+  --allow-paid \
   --json
 ```
 

@@ -91,7 +91,7 @@ Download and run on Unix and macOS, with the digest check:
 
 ```bash
 curl -fsSL -o install.sh https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.sh
-echo "0c30a3437329d7bbe96434105f726d6a1c575afa1610ef73ed6ca32077e711f2  install.sh" | sha256sum -c
+echo "9d3b3396b37c18f77fc5d30b60dcb05e71d9012ec43fbc569ee1ce88334ff89e  install.sh" | sha256sum -c
 CLAUDE_BLOG_REF=<commit-sha-or-release-tag> bash install.sh
 ```
 
@@ -103,7 +103,7 @@ irm https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.ps1 
 pwsh -File ./install.ps1
 ```
 
-Integrity is only as pinned as `CLAUDE_BLOG_REF`. Each digest is the SHA-256 of that one file with CRLF line endings normalized to LF, the form `raw.githubusercontent.com` serves (`install.sh`: the digest above; `install.ps1`: `037931feff72c3d26eaa76a2b39aa81b92875cbc71953c6d76a8b403d16a5eaf`). The digests do not cover the code that does the work: the wrapper clones the repository at `CLAUDE_BLOG_REF` and hands over to that revision's own installer. A branch such as `main` moves, a tag can be re-pointed by whoever controls the repository, and a full commit SHA cannot. Pin a commit SHA you reviewed.
+Integrity is only as pinned as `CLAUDE_BLOG_REF`. Each digest is the SHA-256 of that one file with CRLF line endings normalized to LF, the form `raw.githubusercontent.com` serves (`install.sh`: the digest above; `install.ps1`: `682272a79e6e4847740819e134cde3579b2bcd76c204ab4ff3d5fd3eba591de3`). The digests do not cover the code that does the work: the wrapper clones the repository at `CLAUDE_BLOG_REF` and hands over to that revision's own installer. A branch such as `main` moves, a tag can be re-pointed by whoever controls the repository, and a full commit SHA cannot. Pin a commit SHA you reviewed.
 
 Do not install or uninstall from the `v2.2.0` tag: its `uninstall.sh` deletes whole `blog` and `blog-*` skill folders, including files you added. The safe installer starts at `v2.3.0`. It never uses `sudo`, backs up any file it replaces to `~/.claude/claude-blog-backups/<timestamp>/`, and stops with recovery steps if it finds a managed file you edited.
 
@@ -213,13 +213,13 @@ The platform is detected for you (Next.js MDX, Astro, Hugo, Jekyll, WordPress, G
 | Agent | Job | Tools |
 |---|---|---|
 | `/blog` (your session) | Plans the post, resolves images, charts and links, renders, runs the gates | Skills and scripts |
-| [`blog-researcher`](agents/blog-researcher.md) | Current statistics from tier 1 to 3 sources, image leads, content gaps | WebSearch, WebFetch, Read, Grep, Glob |
-| [`blog-writer`](agents/blog-writer.md) | Answer-first drafts with every number sourced | Read, Write, Edit, Grep, Glob |
+| [`blog-researcher`](agents/blog-researcher.md) | Current statistics from tier 1 to 3 sources, image leads, content gaps | WebSearch, WebFetch |
+| [`blog-writer`](agents/blog-writer.md) | Answer-first drafts with every number sourced (returns text; `/blog` saves) | Read, Grep, Glob |
 | [`blog-seo`](agents/blog-seo.md) | Title, meta description, headings, links, canonical and Open Graph tags | Read, Grep, Glob |
 | [`blog-reviewer`](agents/blog-reviewer.md) | The 100-point score and the blocking verdict | Read, Grep, Glob |
-| [`blog-translator`](agents/blog-translator.md) | Native translations that keep markdown, schema and charts intact | Read, Write, Edit, Glob, Grep |
+| [`blog-translator`](agents/blog-translator.md) | Native translations keeping markdown, schema and charts intact (returns text; `/blog` saves) | Read, Glob, Grep |
 
-Of the five agents, only the writer and the translator can edit files. The researcher is the only agent with web access, and agents cannot start other agents: `/blog` sends each one its job.
+None of the five agents can write files directly: `/blog` saves their returned text after validating paths. Only `blog-researcher` has web access (and no local file tools), and agents cannot start other agents: `/blog` sends each one its job.
 
 </details>
 

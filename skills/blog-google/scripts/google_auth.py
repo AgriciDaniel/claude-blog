@@ -583,6 +583,7 @@ def _listen_for_oauth_code(
     host: str = "127.0.0.1",
     port: int = 8085,
     webbrowser_open=None,
+    on_bound=None,
 ) -> Optional[str]:
     """Serve the loopback redirect until a request carries a valid code or time runs out.
 
@@ -620,6 +621,8 @@ def _listen_for_oauth_code(
 
     server = http.server.HTTPServer((host, port), Handler)
     try:
+        if on_bound:
+            on_bound(server.server_address[1])
         if webbrowser_open:
             webbrowser_open()
         deadline = time.monotonic() + timeout
@@ -653,7 +656,6 @@ def run_oauth_flow(creds_path: str, services: list = None):
     """
     import base64
     import hashlib
-    import http.server
     import urllib.parse
 
     client = _load_oauth_client(creds_path)
@@ -675,38 +677,40 @@ def run_oauth_flow(creds_path: str, services: list = None):
     )
     scopes_str = _scopes_for(services)
 
-    # Bind an ephemeral loopback port per RFC 8252 Section 7.3 to avoid fixed-port hijacking.
-    probe = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
-    ephemeral_port = probe.server_address[1]
-    probe.server_close()
-    redirect_uri = f"http://127.0.0.1:{ephemeral_port}"
+    # Bind an ephemeral loopback port atomically inside _listen_for_oauth_code
+    # per RFC 8252 Section 7.3 (use a Desktop app OAuth client so Google accepts
+    # any loopback port without pre-registration).
+    bound_state = {"redirect_uri": "http://127.0.0.1:0"}
 
-    auth_params = {
-        "client_id": client["client_id"],
-        "redirect_uri": redirect_uri,
-        "response_type": "code",
-        "scope": scopes_str,
-        "access_type": "offline",
-        "prompt": "consent",
-        "state": state_token,
-        "code_challenge": code_challenge,
-        "code_challenge_method": "S256",
-    }
-    auth_url = f"{auth_uri}?{urllib.parse.urlencode(auth_params)}"
-
-    print(f"\nOpen this URL in your browser:\n\n{auth_url}\n")
-    print("Waiting up to 5 minutes for authentication...")
+    def _on_bound(bound_port: int) -> None:
+        redirect_uri = f"http://127.0.0.1:{bound_port}"
+        bound_state["redirect_uri"] = redirect_uri
+        auth_params = {
+            "client_id": client["client_id"],
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": scopes_str,
+            "access_type": "offline",
+            "prompt": "consent",
+            "state": state_token,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        }
+        auth_url = f"{auth_uri}?{urllib.parse.urlencode(auth_params)}"
+        print(f"\nOpen this URL in your browser:\n\n{auth_url}\n")
+        print("Waiting up to 5 minutes for authentication...")
+        _open_browser(auth_url)
 
     try:
         auth_code = _listen_for_oauth_code(
             state_token,
             host="127.0.0.1",
-            port=ephemeral_port,
-            webbrowser_open=lambda: _open_browser(auth_url),
+            port=0,
+            on_bound=_on_bound,
         )
     except OSError as exc:
         print(
-            f"\nError: could not listen on {redirect_uri} ({exc}). "
+            f"\nError: could not listen on {bound_state['redirect_uri']} ({exc}). "
             "Retry authentication.",
             file=sys.stderr,
         )
@@ -722,7 +726,7 @@ def run_oauth_flow(creds_path: str, services: list = None):
         client,
         auth_code,
         creds_path=creds_path,
-        redirect_uri=redirect_uri,
+        redirect_uri=bound_state["redirect_uri"],
         code_verifier=code_verifier,
     )
 
@@ -1166,13 +1170,12 @@ def main():
         try:
             run_oauth_flow(args.creds, services=services)
         except ValueError as e:
-            # _scopes_for raises ValueError for unknown service keys.
-            # Surface a clean error instead of a stack trace.
             print(f"Error: {e}", file=sys.stderr)
-            print(
-                f"Valid scope keys: {', '.join(sorted(SCOPES.keys()))}",
-                file=sys.stderr,
-            )
+            if "scope" in str(e).lower():
+                print(
+                    f"Valid scope keys: {', '.join(sorted(SCOPES.keys()))}",
+                    file=sys.stderr,
+                )
             sys.exit(2)
         return
 

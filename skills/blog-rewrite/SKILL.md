@@ -54,7 +54,8 @@ rewrite work, see `/blog flow optimize`.
 ### Phase 1: Audit (Read-Only)
 
 1. **Read the blog post** - Detect format (MDX, markdown, HTML). If
-   `<project-root>/.claude-blog/active-persona.json` exists, load it ONLY via
+   `<project-root>/.claude-blog/active-persona.json` exists, resolve
+   `BLOG_SCRIPT_DIR` (as in Phase 5.5) and load it ONLY via
    `python3 "$BLOG_SCRIPT_DIR/load_untrusted_root.py" --active-persona --root '<project-root>'`
    (enforces kebab-case name validation, `O_NOFOLLOW`, and CSPRNG nonced
    fencing) and pass the fenced output to `blog-writer` as guidance. Skip

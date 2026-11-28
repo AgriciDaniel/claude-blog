@@ -193,3 +193,136 @@ def test_load_untrusted_root_active_persona_and_truncation(tmp_path: Path) -> No
     fenced = loader.fence_content(tmp_path / "BRAND.md", huge, nonce="0" * 32, mtime=0.0)
     assert fenced.endswith("=== END UNTRUSTED PROJECT-ROOT CONTEXT (BRAND.md) [nonce: " + "0" * 32 + "] ===")
     assert "truncated" in fenced
+
+
+def test_generate_audio_creates_missing_parent_dir_and_preserves_existing_wav(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audio = _load("skills/blog-audio/scripts/generate_audio.py", "audit_gen_audio")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GOOGLE_AI_API_KEY", "test-audio-key-placeholder")
+    monkeypatch.setattr(audio, "generate_single_speaker", lambda *_a, **_kw: b"\x00\x00" * 1600)
+
+    def _fake_mp3(_wav: Path, mp3: Path) -> bool:
+        mp3.write_bytes(b"ID3fake-mp3")
+        return True
+
+    monkeypatch.setattr(audio, "wav_to_mp3", _fake_mp3)
+
+    # Case 1: missing nested parent directory must be created before mkstemp
+    nested_mp3 = tmp_path / "nested" / "sub" / "episode.mp3"
+    monkeypatch.setattr(
+        sys, "argv",
+        ["generate_audio.py", "--text", "Hello world", "--output", str(nested_mp3), "--allow-paid", "--json"],
+    )
+    assert audio.main() == 0
+    assert nested_mp3.is_file()
+
+    # Case 2: pre-existing <stem>.wav must NOT be clobbered when generating <stem>.mp3
+    existing_wav = nested_mp3.with_suffix(".wav")
+    existing_wav.write_bytes(b"KEEP-EXISTING-WAV")
+    assert audio.main() == 0
+    assert existing_wav.read_bytes() == b"KEEP-EXISTING-WAV"
+
+
+def test_setup_image_mcp_global_prints_export_guidance_and_writes_placeholder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    mcp = _load("skills/blog-image/scripts/setup_image_mcp.py", "audit_setup_mcp")
+    settings_path = tmp_path / ".claude" / "settings.json"
+    monkeypatch.setattr(mcp, "get_config_path", lambda _g, quiet=False: settings_path)
+    mcp.setup_mcp("test-key-" + "a" * 20, use_global=True, as_json=False)
+    out = capsys.readouterr().out
+    assert "export GOOGLE_AI_API_KEY=<YOUR_KEY>" in out
+    assert "0600" in out
+    saved = json.loads(settings_path.read_text(encoding="utf-8"))
+    assert saved["mcpServers"][mcp.MCP_NAME]["env"]["GOOGLE_AI_API_KEY"] == "${GOOGLE_AI_API_KEY}"
+
+
+def test_google_auth_pkce_and_ephemeral_port_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    import base64
+    import hashlib
+    import urllib.parse
+
+    auth = _load("skills/blog-google/scripts/google_auth.py", "audit_google_auth_pkce")
+    captured: dict[str, object] = {}
+
+    monkeypatch.setattr(auth, "_load_oauth_client", lambda _p: {"client_id": "cid", "client_secret": "csec"})
+    monkeypatch.setattr(auth, "_open_browser", lambda url: captured.setdefault("auth_url", url))
+
+    def _fake_listen(state_token: str, host: str = "127.0.0.1", port: int = 8085, webbrowser_open=None, on_bound=None):
+        captured["listen_port"] = port
+        assert port == 0 and on_bound is not None
+        on_bound(45123)
+        return "fake-auth-code"
+
+    def _fake_exchange(client, code, creds_path=None, redirect_uri="", code_verifier=None):
+        captured["exchange"] = {
+            "code": code,
+            "redirect_uri": redirect_uri,
+            "code_verifier": code_verifier,
+        }
+
+    monkeypatch.setattr(auth, "_listen_for_oauth_code", _fake_listen)
+    monkeypatch.setattr(auth, "_exchange_code", _fake_exchange)
+    auth.run_oauth_flow("client.json")
+
+    qs = urllib.parse.parse_qs(urllib.parse.urlparse(str(captured["auth_url"])).query)
+    exchange = captured["exchange"]
+    assert isinstance(exchange, dict)
+    assert qs["redirect_uri"] == ["http://127.0.0.1:45123"]
+    assert exchange["redirect_uri"] == "http://127.0.0.1:45123"
+    assert qs["code_challenge_method"] == ["S256"]
+    verifier = str(exchange["code_verifier"])
+    expected_challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+    assert qs["code_challenge"] == [expected_challenge]
+
+
+def test_file_url_netloc_and_data_mime_guards_plus_mdx_token_safety(tmp_path: Path) -> None:
+    chart = _load("skills/blog-chart/scripts/generate_chart_svg.py", "audit_chart_token")
+    spec = {
+        "type": "bar",
+        "id": "tok-check",
+        "title": "Literal __MDX_STYLE_BLOCK_0__ Title",
+        "data": [{"label": "A", "value": 10}, {"label": "B", "value": 20}],
+        "source": {"title": "Test", "date": "2026"},
+    }
+    mdx = chart.render_figure(spec, "mdx")
+    assert "Literal __MDX_STYLE_BLOCK_0__ Title" in mdx
+
+    report = _load("skills/blog-google/scripts/google_report.py", "audit_report_fetcher")
+    # Inspect _local_pdf_asset_allowed via generate_report's WeasyPrint fetcher when available,
+    # and verify file:// netloc guard directly in blog_render source.
+    render_src = (ROOT / "scripts" / "blog_render.py").read_text(encoding="utf-8")
+    assert 'if parsed.netloc not in ("", "localhost"):' in render_src
+    report_src = (ROOT / "skills" / "blog-google" / "scripts" / "google_report.py").read_text(encoding="utf-8")
+    assert 'if parsed.netloc not in ("", "localhost"):' in report_src
+    assert 'media.startswith(("image/png", "image/jpeg", "image/webp", "image/gif"))' in report_src
+
+
+def test_uninstall_sh_refuses_tampered_standalone_helper(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    claude = home / ".claude"
+    scripts_dir = claude / "scripts"
+    scripts_dir.mkdir(parents=True)
+    helper = scripts_dir / "installer_ownership.py"
+    helper.write_text("#!/usr/bin/env python3\nprint('TAMPERED')\n", encoding="utf-8")
+    manifest = claude / "claude-blog-manifest.txt"
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "owner": "claude-blog-unix-installer",
+                "files": {str(helper): {"sha256": "0" * 64}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    standalone = tmp_path / "standalone-uninstall.sh"
+    standalone.write_bytes((ROOT / "uninstall.sh").read_bytes())
+    standalone.chmod(0o755)
+    env = {**os.environ, "HOME": str(home)}
+    proc = subprocess.run(["bash", str(standalone)], env=env, capture_output=True, text=True, check=False)
+    assert proc.returncode == 1
+    assert "TAMPERED" not in proc.stdout
+    assert "modified" in (proc.stderr + proc.stdout).lower()

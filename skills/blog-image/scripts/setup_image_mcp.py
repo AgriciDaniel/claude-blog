@@ -361,7 +361,7 @@ def remove_mcp(use_global: bool, as_json: bool = False) -> None:
 
 
 def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
-    """Configure MCP server. Project mode uses env-expansion only (never literal key)."""
+    """Configure MCP server using env-expansion only (never writes a literal key)."""
     if not api_key or not api_key.strip():
         emit_error("API key cannot be empty.", as_json)
     api_key = api_key.strip()
@@ -425,22 +425,20 @@ def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
     print(f"  Model:   {DEFAULT_MODEL}")
     print(f"  Config:  {path}")
     print("  Warning: pinned package uses preview image model IDs shut down on 2026-06-25.")
-    if not use_global:
-        print()
-        print("Project mode uses env-expansion (never writes literal key).")
-        print("Add this line to your shell rc (~/.bashrc or ~/.zshrc),")
-        print("substituting the API key you just entered for <YOUR_KEY>:")
-        # VULN-S01 (v1.9.1): do NOT echo the literal key. Terminal scrollback,
-        # tmux logs, and recording sessions all preserve stdout. Mask the
-        # value; the user already entered it, so a placeholder + first/last
-        # 4-char hint is enough to confirm the intended export.
-        masked = _mask_api_key(api_key)
-        print(f"  export GOOGLE_AI_API_KEY=<YOUR_KEY>   # hint: {masked}")
-        print("Then restart your shell + Claude Code.")
-    else:
-        print()
-        print(f"File mode set to 0600 (user-private).")
-        print("Restart Claude Code for changes to take effect.")
+    print()
+    mode_label = "Global" if use_global else "Project"
+    print(f"{mode_label} mode uses env-expansion (never writes a literal API key to disk).")
+    if use_global:
+        print("File mode set to 0600 (user-private).")
+    print("Add this line to your shell rc (~/.bashrc or ~/.zshrc),")
+    print("substituting the API key you just entered for <YOUR_KEY>:")
+    # VULN-S01 (v1.9.1): do NOT echo the literal key. Terminal scrollback,
+    # tmux logs, and recording sessions all preserve stdout. Mask the
+    # value; the user already entered it, so a placeholder + first/last
+    # 4-char hint is enough to confirm the intended export.
+    masked = _mask_api_key(api_key)
+    print(f"  export GOOGLE_AI_API_KEY=<YOUR_KEY>   # hint: {masked}")
+    print("Then restart your shell + Claude Code.")
     print(f"Generated images saved to: ~/Documents/nanobanana_generated/")
 
 

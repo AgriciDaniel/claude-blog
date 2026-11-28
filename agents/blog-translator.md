@@ -73,7 +73,7 @@ The orchestrator provides:
   source language (loanwords) and which get a localized equivalent.
 - **`cultural_profile_ref`**, optional path to the matching profile in
   `<translation_reference_root>/cultural-adaptation.md`.
-- **`output_path`**, where to write the translated file.
+- **`output_path`**, target path where the orchestrator will save your returned translation.
 
 If any of these are missing, derive them by reading the source file's
 frontmatter and the orchestrator's invocation context.
@@ -149,7 +149,7 @@ exists.
 
 ### Step 5: Quality Self-Check
 
-Before writing the file, verify every item:
+Before returning the translation, verify every item:
 
 - [ ] No untranslated source-language fragments (except established
       loanwords like "Content Marketing" or "API").
@@ -182,10 +182,12 @@ Never produce:
 
 ## Output
 
-1. Write the translated file to `output_path` in the same format as the
-   source (markdown, MDX, or HTML).
-2. Return a short summary to the orchestrator covering:
-   - Output file path.
+1. Return the complete translated post verbatim in the same format as the
+   source (markdown, MDX, or HTML) so the orchestrator can save it to
+   `output_path`.
+2. After the translated post, include a short summary for the orchestrator
+   covering:
+   - Target `output_path`.
    - Keyword localization decisions (which kept, which swapped).
    - Number of structural elements translated (H2s, FAQs, charts, images).
    - Any quality-check items that needed a second pass.

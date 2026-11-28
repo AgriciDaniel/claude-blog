@@ -769,8 +769,11 @@ def generate_report(report_type, data, domain, output_dir, output_format="pdf"):
         import urllib.request
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme == "data":
-            return not parsed.path.lower().startswith("image/svg+xml")
+            media = parsed.path.strip().lower()
+            return media.startswith(("image/png", "image/jpeg", "image/webp", "image/gif"))
         if parsed.scheme == "file":
+            if parsed.netloc not in ("", "localhost"):
+                return False
             try:
                 raw_path = Path(urllib.request.url2pathname(parsed.path))
                 if raw_path.is_symlink():

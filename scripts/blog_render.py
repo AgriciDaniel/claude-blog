@@ -933,6 +933,8 @@ def _render_pdf_to_path(html_path: Path, out_pdf: Path, engine: str) -> bool:
         if parsed.scheme in ("http", "https"):
             return False
         if parsed.scheme == "file":
+            if parsed.netloc not in ("", "localhost"):
+                return False
             try:
                 raw_path = Path(urllib.request.url2pathname(parsed.path))
                 if raw_path.is_symlink():

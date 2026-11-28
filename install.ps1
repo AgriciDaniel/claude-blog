@@ -194,7 +194,7 @@ function Test-PythonInVirtualEnvironment($PythonCommand) {
 function Write-VirtualEnvironmentHelp {
     Write-Color Yellow "  Install the extras in a virtual environment instead:"
     Write-Color Yellow "    python -m venv `$HOME\.claude-blog-venv"
-    Write-Color Yellow "    `$HOME\.claude-blog-venv\Scripts\python.exe -m pip install -r requirements.txt"
+    Write-Color Yellow "    `$HOME\.claude-blog-venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock"
     Write-Color Yellow "  Run the helper scripts with that python.exe. To skip this step on later runs: `$env:CLAUDE_BLOG_SKIP_PIP = '1'"
 }
 

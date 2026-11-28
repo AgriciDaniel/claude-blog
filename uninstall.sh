@@ -104,8 +104,8 @@ import hashlib, json, sys
 from pathlib import Path
 manifest = Path(sys.argv[1])
 helper = Path(sys.argv[2])
-if manifest.is_symlink() or helper.is_symlink():
-    raise SystemExit("refusing symlinked manifest or ownership helper")
+if manifest.is_symlink() or manifest.parent.is_symlink() or helper.is_symlink() or helper.parent.is_symlink():
+    raise SystemExit("refusing symlinked manifest, profile dir, or ownership helper")
 try:
     receipt = json.loads(manifest.read_text(encoding="utf-8"))
 except Exception as exc:

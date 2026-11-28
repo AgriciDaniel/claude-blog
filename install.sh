@@ -220,7 +220,9 @@ main() {
             echo "ERROR: CLAUDE_BLOG_REF must be a commit SHA, tag or branch name (got '${ref}')." >&2
             return 1
         fi
-        if [[ "${url}" == -* || "${url}" == *::* || "${url}" == http://* || "${url}" == git://* ]] || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+        if [[ "${url}" == -* || "${url}" == *::* ]] \
+            || printf '%s' "${url}" | LC_ALL=C grep -Eiq '^(http|git)://' \
+            || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]'; then
             echo "ERROR: CLAUDE_BLOG_URL must be an https:// URL or local repository path (got an unsafe value)." >&2
             return 1
         fi

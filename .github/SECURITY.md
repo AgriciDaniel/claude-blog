@@ -55,8 +55,9 @@ skill directories.
 
 - Vulnerabilities in upstream dependencies (`patchright`, `google-genai`,
   `weasyprint`, etc.) - please report those upstream first; we will
-  monitor and pin once a fix is published. Dependabot alerts are on, but
-  version-update PRs are disabled, so locks are refreshed by hand.
+  monitor and pin once a fix is published. Dependabot alerts are on and
+  `github-actions` version-update PRs run weekly (`limit: 2`), while `pip`
+  version-update PRs stay off so hash locks are refreshed intentionally by hand.
 - Vulnerabilities in the `@ycse/nanobanana-mcp` npm package - report to
   that package's maintainer at
   `https://www.npmjs.com/package/@ycse/nanobanana-mcp`. We pin the
@@ -169,10 +170,11 @@ please report it.
 
 ### WebFetch / WebSearch in `blog-researcher` agent
 
-**Where**: only `agents/blog-researcher.md` declares the WebSearch and
-WebFetch tools. `blog-writer` and `blog-translator` have `Read, Write,
-Edit, Glob, Grep`; `blog-seo` and `blog-reviewer` have `Read, Grep,
-Glob`.
+**Where**: only `agents/blog-researcher.md` declares `WebSearch` and
+`WebFetch`, and it has zero local filesystem tools (breaking the lethal
+trifecta). `blog-writer`, `blog-translator`, `blog-seo`, and `blog-reviewer`
+are strictly read-only (`Read`, `Grep`, `Glob`); none of the five agents can
+write or edit files directly.
 
 **Inherent risk** (VULN-039 in audit, accepted): when an LLM agent
 fetches a URL, the response body enters the agent's context as text. If

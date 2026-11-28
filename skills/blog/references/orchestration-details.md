@@ -23,9 +23,12 @@ source of truth for the steps, their order and the gate behavior (it starts with
 `blog_preflight.py --gate 1`); do not restate them here.
 
 Preparation: parse topic, platform and template; research with
-`blog-researcher`; build the outline from the template and research gaps. Then
-draft with `blog-writer`, and run the contract's visuals, render, nonce, review,
-gates and loop steps in the orchestrator. Deliver only after all gates pass.
+`blog-researcher` (inline any needed checklist rules and a fresh CSPRNG per-call
+fence nonce in the brief, since the researcher is network-only); build the
+outline from the template and research gaps. Then draft with `blog-writer`
+(returns text only; the orchestrator saves the draft), and run the contract's
+visuals, render, nonce, review, gates and loop steps in the orchestrator.
+Deliver only after all gates pass.
 
 Agents cannot call skills or run helpers. Everything that needs `blog-chart`,
 `blog-image`, a helper script or a skill is done by the orchestrator, which then

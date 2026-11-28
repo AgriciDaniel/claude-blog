@@ -473,12 +473,15 @@ def render_figure(config: dict, output_format: str = "html") -> str:
 
 def to_mdx(markup: str) -> str:
     """Convert common SVG attributes and escape JSX expression delimiters for MDX."""
-    style_blocks: list[str] = []
+    import secrets
+
+    nonce = secrets.token_hex(8)
+    style_blocks: list[tuple[str, str]] = []
 
     def _stash_style(match: re.Match[str]) -> str:
         css_body = match.group(1).replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
-        token = f"__MDX_STYLE_BLOCK_{len(style_blocks)}__"
-        style_blocks.append(f"<style>{{`{css_body}`}}</style>")
+        token = f"__MDX_STYLE_{nonce}_{len(style_blocks)}__"
+        style_blocks.append((token, f"<style>{{`{css_body}`}}</style>"))
         return token
 
     markup = re.sub(r"<style>(.*?)</style>", _stash_style, markup, flags=re.DOTALL)
@@ -497,8 +500,8 @@ def to_mdx(markup: str) -> str:
     for old, new in replacements.items():
         markup = markup.replace(old, new)
     markup = re.sub(r'style="([^"]*)"', style_attr_to_jsx, markup)
-    for idx, block in enumerate(style_blocks):
-        markup = markup.replace(f"__MDX_STYLE_BLOCK_{idx}__", block)
+    for token, block in style_blocks:
+        markup = markup.replace(token, block, 1)
     return markup
 
 
