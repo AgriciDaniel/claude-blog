@@ -145,7 +145,9 @@ TIER1_DOMAINS = [
     'nature.com', 'science.org', 'gov', 'edu', 'who.int', 'nih.gov',
     'cdc.gov', 'bls.gov', 'census.gov', 'europa.eu', 'un.org',
     # pt-BR: Brazilian government, statistics and labour-research bodies
-    'gov.br', 'ibge.gov.br', 'ipea.gov.br', 'dieese.org.br', 'ilo.org', 'oecd.org',
+    'gov.br', 'ibge.gov.br', 'ipea.gov.br', 'dieese.org.br',
+    # international statistics bodies Brazilian posts often cite
+    'ilo.org', 'oecd.org',
     'ieee.org', 'acm.org', 'arxiv.org', 'pubmed.ncbi',
 ]
 
@@ -1358,7 +1360,7 @@ def analyze_ai_citation_readiness(content: str, headings_info: dict[str, Any],
         ))
         has_definition = bool(re.search(
             r'\*\*[^*]+\*\*\s*(?:is|are|refers to|means|adalah|merupakan'
-        r'|é|são|significa|refere-se a|consiste em|nada mais é)',
+            r'|é|são|significa|refere-se a|consiste em|nada mais é)',
             section,
             re.IGNORECASE,
         ))

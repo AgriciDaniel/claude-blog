@@ -335,6 +335,19 @@ class TestAnalyzeReadability:
         assert "atesman_reading_ease" in result
         assert "flesch_reading_ease" not in result
 
+    def test_portuguese_uses_flesch_adapted_to_portuguese(self):
+        text = (
+            "Este guia mostra como montar uma escala de trabalho. "
+            "Cada passo tem um exemplo curto e direto. "
+            "No final você confere se a jornada respeita a lei."
+        )
+        result = analyze_blog.analyze_readability(text, "pt")
+
+        assert result["reading_model"] == "flesch_pt"
+        assert 0 <= result["reading_ease"] <= 100
+        assert result["flesch_reading_ease"] == result["reading_ease"]
+        assert result["mean_syllables_per_word"] > 1
+
 
 def test_plain_text_cleanup_excludes_non_prose_payloads():
     content = """
@@ -394,6 +407,54 @@ Kendi kayıtlarımızdan derlediğimiz 120 sonucu sayım yöntemiyle karşılaş
     assert result["originality"]["methodology_count"] >= 1
     assert result["originality"]["unsupported_experience_claims"] == 0
     assert result["score"]["category_details"]["eeat_signals"]["breakdown"]["trust"] == 3
+
+
+def test_portuguese_profile_detects_summary_trust_and_supported_experience(tmp_path):
+    post = """---
+title: Escala 12x36
+description: Como funciona a escala 12x36 e quando ela é permitida.
+author: Ana Souza
+lang: pt-BR
+---
+# Escala 12x36
+
+## Resposta rápida
+
+A **escala 12x36** é uma jornada de 12 horas de trabalho seguidas de 36 horas de descanso.
+
+## Metodologia
+
+Nós analisamos 120 escalas reais de clientes e comparamos com a CLT ([Planalto](https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm)).
+
+## Confiança
+
+Veja [Quem somos](/sobre-nos) e [Contato](/contato).
+"""
+    path = tmp_path / "portugues.md"
+    path.write_text(post, encoding="utf-8")
+
+    result = analyze_blog.analyze_file(str(path))
+
+    assert result["language"] == "pt"
+    assert result["readability"]["reading_model"] == "flesch_pt"
+    assert result["ai_citation_readiness"]["has_tldr"] is True
+    assert result["originality"]["first_person_count"] >= 1
+    assert result["originality"]["methodology_count"] >= 1
+    assert result["originality"]["unsupported_experience_claims"] == 0
+    assert result["score"]["category_details"]["eeat_signals"]["breakdown"]["trust"] == 3
+
+
+def test_portuguese_detected_from_orthography_without_frontmatter():
+    body = (
+        "A configuração da operação exige atenção. As informações são revisadas "
+        "pela equipe, e as decisões dependem da avaliação de cada função."
+    )
+    assert analyze_blog._detect_language({}, body) == "pt"
+
+
+def test_english_with_a_few_accented_loanwords_stays_english():
+    body = "The façade of the café was renovated. " + "Plain English text follows here. " * 20
+    assert analyze_blog._detect_language({}, body) == "en"
 
 
 # ---------------------------------------------------------------------------
