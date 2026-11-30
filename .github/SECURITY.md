@@ -90,6 +90,7 @@ plugin straddles. Findings against any of these are in scope:
 | T11 | `sync_flow.py` upstream FLOW corpus (instruction surface) | upstream tamper, indirect prompt injection |
 | T12 | Project-root files (`BRAND.md`, `VOICE.md`, `DISCOURSE.md`) auto-loaded into orchestrator system prompt (v1.8.0) | indirect prompt injection via poisoned project repo |
 | T13 | Delivery pipeline (`blog_preflight.py`, `blog_render.py`, `generate_hero.py`, `blog_studio_status.py`: Patchright/Chromium, WeasyPrint, outbound link checks) | SSRF, symlink traversal, hostile HTML/SVG, paid API spend without `--allow-paid` |
+| T14 | DNS-over-HTTPS answers that replace fake-IP DNS placeholders (`scripts/fakeip_dns.py`; default resolver `https://1.1.1.1/dns-query` only, others opt-in through `FAKEIP_DOH_URLS`; redirects refused) → public-address checks and pinned connections | a lying resolver can steer a fetch only to another public address, since every answer still passes the public-address check; an unreachable resolver fails the lookup closed |
 
 ### T12 detail (added in v1.8.0)
 

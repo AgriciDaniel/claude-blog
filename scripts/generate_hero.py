@@ -63,6 +63,11 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, Optional
 
+# The sibling module must load under `python3 -I` too, which drops the script
+# directory from sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fakeip_dns  # noqa: E402  Resolves real addresses behind a fake-IP DNS proxy.
+
 
 def _project_version() -> str:
     """Read the package version from pyproject.toml or installed skills/blog/SKILL.md."""
@@ -140,7 +145,7 @@ def _is_private_address(host: str) -> bool:
         return True
     try:
         # Resolve via getaddrinfo to handle both IPv4 and IPv6.
-        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+        infos = fakeip_dns.translate(host, socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP))
     except socket.gaierror:
         return True
     except Exception:
@@ -196,7 +201,7 @@ def _resolve_public_url(url: str) -> tuple[bool, str | None, str | None, int | N
     except ValueError as e:
         return False, f"URL port invalid: {e}", None, None, []
     try:
-        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+        infos = fakeip_dns.translate(host, socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP))
     except socket.gaierror as e:
         return False, f"DNS resolution failed: {e}", None, None, []
     except Exception as e:

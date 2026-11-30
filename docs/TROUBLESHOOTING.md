@@ -366,6 +366,31 @@ Common issues:
 
 ---
 
+## Network Issues
+
+### Every link or hero fetch refused: "resolved address is not public: 198.18.x.x"
+
+**Cause**: a proxy client in fake-IP DNS mode (mihomo, Clash, sing-box, Surge)
+answers every hostname with a placeholder from a reserved range. The link
+checks (Gate 5), the hero fetcher and `/blog google nlp` replace a placeholder
+in the default range `198.18.0.0/15` with the host's real addresses, looked up
+over DNS-over-HTTPS, and then apply the usual public-address rules to those.
+Seeing the placeholder in the message means the proxy uses another range; a
+`fakeip_dns: ... no DNS-over-HTTPS endpoint answered` message means the DoH
+endpoints were unreachable.
+
+**Fix**: run `python3 scripts/fakeip_dns.py example.com` to see the system
+answer and the real addresses. Set `FAKEIP_RANGES` (comma-separated CIDRs, or
+`off`) for another placeholder range, and `FAKEIP_DOH_URLS` (comma-separated
+`https` DNS JSON endpoints on IP literals; default
+`https://1.1.1.1/dns-query,https://223.5.5.5/resolve`) when those endpoints are
+blocked. A real address that is not public is refused exactly as before.
+
+Behind such a proxy each new connection crosses the proxy and the real
+address costs a DNS-over-HTTPS lookup first, together about 5 seconds. Gate 1
+therefore gives its Openverse probe 12 seconds instead of 3 when the system
+resolver answers `api.openverse.org` with a placeholder.
+
 ## Delivery Gate Issues
 
 The gates are specified once, in

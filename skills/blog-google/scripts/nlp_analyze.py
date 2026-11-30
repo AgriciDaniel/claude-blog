@@ -37,6 +37,8 @@ except ImportError:
         request_with_retries, safe_exception_text, setup_hint,
     )
 
+import fakeip_dns  # noqa: E402  Sibling module: resolves real addresses behind a fake-IP DNS proxy.
+
 try:
     import requests
 except ImportError:
@@ -263,7 +265,10 @@ def _resolve_fetch_target(url: str) -> _FetchTarget:
         raise ValueError("URL must include a host")
     hostname = parsed.hostname.encode("idna").decode("ascii")
     try:
-        infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+        infos = fakeip_dns.translate(
+            hostname,
+            socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM),
+        )
     except socket.gaierror as exc:
         raise ValueError(f"Could not resolve host: {exc}") from exc
     addresses = []
