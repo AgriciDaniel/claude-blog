@@ -2,6 +2,16 @@
 
 Claude Blog is built by [@AgriciDaniel](https://github.com/AgriciDaniel) with contributions from the AI Marketing Hub community.
 
+## Portuguese (pt-BR) language profile: PR #115 (2026-11-30)
+
+[thallesnoce](https://github.com/thallesnoce) contributed the Portuguese (`pt`) language profile in [#115](https://github.com/AgriciDaniel/claude-blog/pull/115).
+
+| Methodology | Source | Adapted in claude-blog |
+|---|---|---|
+| Flesch reading ease adapted to Portuguese: `248.835 - 1.015 * ASL - 84.6 * ASW` | Martins, Ghiraldelo, Nunes and Oliveira Jr. (1996), "Readability formulas applied to textbooks in Brazilian Portuguese", Notas do ICMC-USP, Série Computação 28 | `scripts/analyze_blog.py` (`readability_model: flesch_pt`) |
+
+Only the published coefficients are used; syllables are approximated by vowel groups, which suits Portuguese spelling. No code is copied.
+
 ## Upstream pull requests re-implemented in PR #86 (2026-10-11)
 
 These contributors opened pull requests against `AgriciDaniel/claude-blog` that were still open on 2026-10-11. Their changes were re-implemented in the PR #86 integration instead of being merged as submitted. The credit below states only what each pull request describes.

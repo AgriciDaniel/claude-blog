@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Portuguese (pt-BR) language profile for `scripts/analyze_blog.py`. A post is read as Portuguese from `lang`, `language` or `inLanguage` frontmatter (`pt`, `pt-BR`, `pt-PT`), or from Portuguese-only spelling (ã, õ, ç) when no language is declared. The profile recognizes Portuguese summary labels ("Resposta rápida", "Em resumo"), about and contact pages ("Quem somos", "/sobre-nos", "/contato"), first-person experience and methodology wording, and definitions ("**X** é", "significa", "refere-se a") for AI citation readiness. Readability uses Flesch adapted to Portuguese (Martins et al., 1996; base 248.835), reported as `reading_model: flesch_pt`. Brazilian sources join the authority tiers: gov.br, IBGE, IPEA and DIEESE (plus ILO and OECD) in tier 1, and the national press and FGV in tier 2.
+- Credit the Portuguese readability formula (Martins et al., 1996) and the pt-BR profile in `docs/CONTRIBUTORS.md`.
 
 ## [2.3.2] - 2026-11-03
 
