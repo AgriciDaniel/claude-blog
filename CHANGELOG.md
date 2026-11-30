@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Core scripts can run in an isolated runtime, for systems whose Python refuses user-level installs (PEP 668: Debian 12 and later, Ubuntu 23.04 and later, Homebrew Python). `python3 scripts/core_runtime.py setup` builds a venv from `requirements.lock` (hash checked) plus the `presentation` extra, installs Patchright's Chromium and fetches NLTK's `cmudict`, checked against the digest NLTK publishes; `check` reports readiness. The scripts that need third-party packages re-execute themselves in it when started with an interpreter that is not a venv, so every documented `python3 "$BLOG_SCRIPT_DIR/<helper>.py"` command works unchanged. `CLAUDE_BLOG_CORE_REEXEC=0` turns that off. A test derives from the scripts' imports which ones need the hook.
+
 ## [2.4.0] - 2026-12-02
 
 ### Breaking Changes

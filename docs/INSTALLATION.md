@@ -25,6 +25,29 @@ Python 3.11.5+ is required for quality scoring and helper workflows including
 `lint_prose.py`, and related script checks. Commands that do not invoke those
 helpers may still run without Python, but production installs should include it.
 
+### Core runtime
+
+The core helpers that need third-party packages (`analyze_blog.py`,
+`ai_citation_score.py`, `quality_gate.py`, `style_learn.py`, `blog_preflight.py`,
+`blog_render.py`, `blog_studio_status.py`, `generate_hero.py`) can run in their
+own venv. That is the way to install them on systems whose Python refuses
+user-level installs (PEP 668: Debian 12 and later, Ubuntu 23.04 and later,
+Homebrew Python):
+
+```bash
+python3 scripts/core_runtime.py setup   # venv, requirements.lock, the presentation extra, Patchright Chromium, NLTK cmudict
+python3 scripts/core_runtime.py check   # readiness report, changes nothing
+```
+
+The runtime lives in `$CLAUDE_BLOG_RUNTIME_DIR/core/.venv` when that variable
+is set, otherwise in `${XDG_DATA_HOME:-~/.local/share}/claude-blog/core/.venv`.
+Once it exists, each of those helpers re-executes itself inside it when started
+with an interpreter that is not a venv, so every documented
+`python3 "$BLOG_SCRIPT_DIR/<helper>.py"` command keeps working unchanged.
+`CLAUDE_BLOG_CORE_REEXEC=0` turns that off. The NLTK `cmudict` corpus that
+textstat needs is fetched by setup and checked against the SHA-256 digest
+published in NLTK's data index.
+
 ---
 
 ## Quick Install (One Command)

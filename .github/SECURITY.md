@@ -237,6 +237,9 @@ intent, not negligence.
 - All four pip manifests have lock files with sha256 hashes for every
   transitive dep (`requirements.lock` files alongside each
   `requirements.txt`).
+- The core runtime (`python3 scripts/core_runtime.py setup`) installs
+  `requirements.lock` with `--require-hashes` into its own venv and checks
+  NLTK's `cmudict` download against the SHA-256 digest NLTK publishes.
 - GitHub Actions are SHA-pinned (mutable tag risk closed).
 - OAuth flow uses CSRF state token validation.
 

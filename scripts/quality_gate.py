@@ -32,6 +32,16 @@ missing or not a file.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    # Run inside the claude-blog core runtime when it is installed; see core_runtime.py.
+    import sys as _sys
+    from pathlib import Path as _Path
+
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent))
+    import core_runtime as _core_runtime
+
+    _core_runtime.reexec_in_core_venv()
+
 import argparse
 import json
 import os
