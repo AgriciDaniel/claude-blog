@@ -8,7 +8,7 @@ Claude Blog is built by [@AgriciDaniel](https://github.com/AgriciDaniel) with co
 
 | Methodology | Source | Adapted in claude-blog |
 |---|---|---|
-| Flesch reading ease adapted to Portuguese: `248.835 - 1.015 * ASL - 84.6 * ASW` | Martins, Ghiraldelo, Nunes and Oliveira Jr. (1996), "Readability formulas applied to textbooks in Brazilian Portuguese", Notas do ICMC-USP, Série Computação 28 | `scripts/analyze_blog.py` (`readability_model: flesch_pt`) |
+| Flesch reading ease adapted to Portuguese: `248.835 - 1.015 * ASL - 84.6 * ASW` | Martins, Ghiraldelo, Nunes and Oliveira Jr. (1996), "Readability formulas applied to textbooks in Brazilian Portuguese", Notas do ICMSC (ICMSC-USP, São Carlos), Série Computação 28 | `scripts/analyze_blog.py` (`readability_model: flesch_pt`) |
 
 Only the published coefficients are used; syllables are approximated by vowel groups, which suits Portuguese spelling. No code is copied.
 
