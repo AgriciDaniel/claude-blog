@@ -578,7 +578,7 @@ def test_consistency_checker_discovers_skill_relative_resources_and_agents(
 
 def _public_fixture(root: Path) -> None:
     public = "https://github.com/AgriciDaniel/claude-blog"
-    version = "2.3.2"
+    version = "2.4.0"
     raw_sh = (
         "https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.sh"
     )
@@ -705,54 +705,39 @@ def test_public_release_validator_rejects_desynchronized_plugin_identity(
     assert any(error["kind"] == expected_kind for error in result["errors"])
 
 
-_STUDIO_ENTRY = {
-    "name": "blog-studio",
-    "source": {
-        "source": "git-subdir",
-        "url": "AgriciDaniel/claude-blog",
-        "path": "plugins/blog-studio",
-        "ref": "blog-studio",
-        "sha": "c1cc72f8" * 5,
-    },
-    "version": "0.3.0",
-    "homepage": "https://github.com/AgriciDaniel/claude-blog/tree/blog-studio/plugins/blog-studio",
-}
-
-
-def _with_studio(root: Path, entry: dict) -> None:
+def _with_extra_plugin(root: Path, entry: dict) -> None:
     path = root / ".claude-plugin" / "marketplace.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["plugins"].append(entry)
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-def test_public_release_validator_accepts_the_pinned_studio_entry(tmp_path: Path) -> None:
-    module = _load_module("release_studio_validator", ROOT / "scripts/validate_public_release.py")
-    _public_fixture(tmp_path)
-    _with_studio(tmp_path, _STUDIO_ENTRY)
-    assert module.validate(tmp_path)["status"] == "pass"
-
-
 @pytest.mark.parametrize(
-    ("change", "expected_kind"),
+    "entry",
     [
-        ({"source": "./plugins/blog-studio"}, "local_companion_source"),
-        ({"source": {**_STUDIO_ENTRY["source"], "sha": "__STUDIO_SHA__"}}, "invalid_studio_distribution"),
-        ({"source": {**_STUDIO_ENTRY["source"], "sha": "C1CC72F8" * 5}}, "invalid_studio_distribution"),
-        ({"source": {**_STUDIO_ENTRY["source"], "ref": "main"}}, "invalid_studio_distribution"),
-        ({"source": {**_STUDIO_ENTRY["source"], "url": "Someone/claude-blog"}}, "invalid_studio_distribution"),
-        ({"homepage": "https://example.com"}, "invalid_studio_distribution"),
+        {"name": "blog-studio", "source": "./plugins/blog-studio"},
+        {
+            "name": "blog-studio",
+            "source": {
+                "source": "git-subdir",
+                "url": "https://github.com/AgriciDaniel/claude-blog.git",
+                "path": "plugins/blog-studio",
+                "ref": "blog-studio",
+                "sha": "c1cc72f8" * 5,
+            },
+        },
+        {"name": "second-plugin", "source": "./other"},
     ],
 )
-def test_public_release_validator_rejects_a_bad_studio_entry(
-    tmp_path: Path, change: dict, expected_kind: str,
+def test_public_release_validator_rejects_extra_marketplace_plugins(
+    tmp_path: Path, entry: dict,
 ) -> None:
-    module = _load_module("release_bad_studio_validator", ROOT / "scripts/validate_public_release.py")
+    module = _load_module("release_extra_plugin_validator", ROOT / "scripts/validate_public_release.py")
     _public_fixture(tmp_path)
-    _with_studio(tmp_path, {**_STUDIO_ENTRY, **change})
+    _with_extra_plugin(tmp_path, entry)
     result = module.validate(tmp_path)
     assert result["status"] == "fail"
-    assert any(error["kind"] == expected_kind for error in result["errors"])
+    assert any(error["kind"] == "extra_marketplace_plugin" for error in result["errors"])
 
 
 def test_public_release_validator_rejects_a_nested_plugin_manifest(tmp_path: Path) -> None:
@@ -799,7 +784,7 @@ def test_validator_does_not_depend_on_the_host_plugin_validator() -> None:
     marketplace = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
     assert manifest["name"] == "claude-blog"
     assert marketplace["name"] == "agricidaniel-blog"
-    assert [entry["name"] for entry in marketplace["plugins"]] == ["claude-blog", "blog-studio"]
+    assert [entry["name"] for entry in marketplace["plugins"]] == ["claude-blog"]
     assert "blog-engine" not in json.dumps([manifest, marketplace])
 
 
@@ -921,7 +906,7 @@ def test_public_release_validator_rejects_version_collision(
     _public_fixture(tmp_path)
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(
-        pyproject.read_text(encoding="utf-8").replace("2.3.2", "2.1.0"),
+        pyproject.read_text(encoding="utf-8").replace("2.4.0", "2.1.0"),
         encoding="utf-8",
     )
     report = module.validate(tmp_path)

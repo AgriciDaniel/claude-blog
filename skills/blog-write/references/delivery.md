@@ -39,7 +39,7 @@ failing repair loop.
 4. Init nonce: `NONCE=$(python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --init-review-nonce --draft "$D")`.
 5. Review: dispatch `blog-reviewer` with the draft path, reference roots and the nonce.
    - It returns the report as text. Save that text verbatim to `D/review.md` (no edits).
-   - Required: score 90/100 or higher (see the threshold table in `quality-scoring.md`; unpublished drafts follow its draft-stage rule), zero P0 issues, a matching `Nonce:` line, and a last line `BLOCKING: true|false (reason)`.
+   - Required: score 90/100 or higher (see the threshold table in `quality-scoring.md`; unpublished drafts follow its draft-stage rule), zero P0 issues, a matching `Nonce:` line, a `BLOCKING: true|false (reason)` line, and a trailing `<!-- review-verdict:v1 {...} -->` JSON block matching the outer prose.
 6. Gates: `python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --draft "$D" --strict`. Strict delivery requires renderer support for the visual checks; if the renderer is unavailable, mark the output non-shippable instead of treating it as passed.
 7. Loop: use `D/preflight-report.json` as the diagnostic input; each failed full gate run counts toward the cap of 3 (passing runs, `--gate N` without `--repair-attempt` and `--manual-check` runs do not). After ANY change to `S.md`, `S.html`, `S.pdf` or the hero, re-render, re-init the nonce and re-review; the gate fails if they were not. After the third failed full run the next one exits 2: after the third failure stop and present the diagnostic, not the draft.
 
@@ -136,5 +136,5 @@ MDX format:
 </figure>
 ```
 
-Give each chart a unique id (see `blog-chart/references/chart-input-schema.md`) so
+Give each chart a unique id (see `skills/blog-chart/references/chart-input-schema.md`) so
 the `aria-labelledby` ids on a page never collide.

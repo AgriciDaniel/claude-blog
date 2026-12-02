@@ -49,8 +49,11 @@ Allow: /
 # User-agent: anthropic-ai
 
 # Google AI product token (Gemini/Vertex training and non-Search grounding controls)
-# Google Search AI features use Googlebot plus preview controls:
-# https://developers.google.com/search/docs/appearance/ai-features
+# Google Search AI features use Googlebot, preview controls, and the Search Console
+# Settings > Search generative AI control:
+# https://developers.google.com/search/docs/fundamentals/gen-ai-controls
+# Note: Google also announced IETF AIPREF shared AI training token support (2026-10-30);
+# opting out via the shared token without an explicit Google-Extended rule disallows Google-Extended.
 User-agent: Google-Extended
 Allow: /
 
@@ -155,9 +158,12 @@ OpenAI bot details: https://platform.openai.com/docs/bots.
 ### robots.txt Strategy by Bot Type
 
 Treat each bot category differently based on your goals:
-- **Training/product tokens** (GPTBot, ClaudeBot, CCBot, Google-Extended): Your
-  choice. Blocking affects training or non-Search product use as documented by
-  each provider, but Google-Extended does not control Google Search AI inclusion.
+- **Training/product tokens** (GPTBot, ClaudeBot, CCBot, Google-Extended, and
+  shared IETF AIPREF training tokens announced 2026-10-30): Your choice.
+  Blocking affects training or non-Search product use as documented by each
+  provider; `Google-Extended` does not control Google Search AI inclusion (use
+  preview controls or Search Console `Settings > Search generative AI` per
+  `gen-ai-controls`, 2026-11-24).
 - **Search/indexing bots** (OAI-SearchBot, Claude-SearchBot, PerplexityBot): **Allow these.**
   Blocking means your content won't appear in ChatGPT, Claude, or Perplexity answers.
 - **Retrieval bots** (ChatGPT-User, Perplexity-User): May not fully respect robots.txt. These
@@ -375,7 +381,11 @@ from OpenAI, Anthropic, or Perplexity. Treat as directional targets, not guarant
 
 ### Optimization Priorities
 
-1. **Evaluate a CDN**: Use edge delivery when measurements show it improves reliability
+1. **Evaluate a CDN**: Use edge delivery when measurements show it improves
+   reliability; during CDN migrations, watch for edge cache misses overloading
+   origin servers and verify CDN bot protection does not accidentally block
+   Googlebot (`https://developers.google.com/search/blog/2026/11/crawling-cdn`,
+   2026-11-11)
 2. **Enable compression**: gzip or Brotli for all text responses
 3. **Minimize HTML bloat**: Remove unused CSS/JS from HTML response
 4. **Cache intentionally**: Set cache headers that fit update frequency and correctness

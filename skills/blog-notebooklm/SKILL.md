@@ -13,7 +13,7 @@ argument-hint: "[ask|discover|library|setup|status|cleanup] [question-or-url]"
 license: MIT
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
   source: "https://github.com/PleasePrompto/notebooklm-skill"
 ---
 

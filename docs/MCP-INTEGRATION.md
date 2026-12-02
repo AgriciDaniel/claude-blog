@@ -37,10 +37,17 @@ platforms.
 
 ---
 
-## Nano Banana MCP - AI Image Generation
+## Nano Banana MCP - AI Image Generation (Legacy / Deprecated Route)
 
-**The nanobanana-mcp server enables AI image generation** within blog workflows.
-When configured, `/blog write` and `/blog rewrite` can generate custom hero images,
+> **Important (2026-06-25 shutdown):** The pinned `@ycse/nanobanana-mcp@1.1.1`
+> package only accepts preview model IDs (`gemini-3.1-flash-image-preview` and
+> `gemini-3-pro-image-preview`) that Google shut down on 2026-06-25. For active
+> Gemini image generation, use the direct API path (`scripts/generate_hero.py`
+> with `GOOGLE_AI_API_KEY` and `--allow-paid`, default model
+> `gemini-nano-banana-2.1`). Keep the legacy MCP setup below only if testing an
+> upgraded MCP server that supports stable model IDs.
+
+**When an active image generation path is configured**, `/blog write` and `/blog rewrite` can generate custom hero images,
 inline illustrations, and social preview cards via Gemini, in addition to stock
 photo sourcing from Pixabay/Unsplash/Pexels.
 
@@ -71,7 +78,7 @@ python3 skills/blog-image/scripts/setup_image_mcp.py --key-file /path/to/key.txt
 export GOOGLE_AI_API_KEY="your-key-from-aistudio.google.com"
 ```
 
-Get a free API key at: https://aistudio.google.com/apikey
+Create an API key at: https://aistudio.google.com/apikey (image generation is billed on the Gemini API paid tier)
 
 > **Security**: `.mcp.json` is gitignored as of 2026-04-27. A tracked
 > `.mcp.example.json` template lives alongside. The setup script pins the
@@ -353,8 +360,8 @@ Target Keywords
 Competitor Content Gap
 | Keyword                    | Competitor A | Competitor B | You  |
 |---------------------------|-------------|-------------|------|
-| kubernetes alerting setup  | #3          | #7          |:   |
-| prometheus vs datadog      | #5          | #2          |:   |
+| kubernetes alerting setup  | #3          | #7          | -    |
+| prometheus vs datadog      | #5          | #2          | -    |
 | k8s monitoring best practices | #1       | #4          | #12  |
 ```
 

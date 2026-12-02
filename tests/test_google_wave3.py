@@ -161,6 +161,7 @@ def run_main(module, argv, capsys, monkeypatch):
 @pytest.mark.parametrize("key", [FAKE_KEY, SHORT_KEY])
 def test_connection_error_never_prints_the_key(script, endpoint_attrs, argv, key, monkeypatch, capsys):
     module = load_script(script, monkeypatch)
+    monkeypatch.setattr(sys.modules["google_auth"].time, "sleep", lambda _s: None)
     for attr in endpoint_attrs:
         monkeypatch.setattr(module, attr, f"http://127.0.0.1:{closed_port()}/v1/x")
     monkeypatch.setattr(module, "get_api_key", lambda: None)
@@ -173,12 +174,66 @@ def test_connection_error_never_prints_the_key(script, endpoint_attrs, argv, key
 
 def test_nlp_connection_error_never_prints_the_key(monkeypatch, capsys):
     module = load_script("nlp_analyze", monkeypatch)
+    monkeypatch.setattr(sys.modules["google_auth"].time, "sleep", lambda _s: None)
     monkeypatch.setattr(module, "NLP_ENDPOINT", f"http://127.0.0.1:{closed_port()}/v2/x")
     monkeypatch.setattr(module, "get_api_key", lambda: None)
     for key in (FAKE_KEY, SHORT_KEY):
-        code, out, err = run_main(module, ["--text", "hello world", "--api-key", key, "--json"], capsys, monkeypatch)
+        code, out, err = run_main(module, ["--text", "hello world", "--api-key", key, "--allow-paid", "--json"], capsys, monkeypatch)
         assert key not in out and key not in err
         assert json.loads(out)["error"]
+
+
+def test_nlp_refused_without_allow_paid(monkeypatch, capsys):
+    module = load_script("nlp_analyze", monkeypatch)
+    called = []
+    monkeypatch.setattr(module, "analyze_text", lambda *a, **k: called.append(1) or {})
+    code, out, err = run_main(module, ["--text", "hello world", "--json"], capsys, monkeypatch)
+    assert code == 1
+    assert called == []
+    assert "--allow-paid" in json.loads(out)["error"]
+
+
+def test_gsc_nov16_filters_and_untrusted_notice(monkeypatch):
+    gsc = load_script("gsc_query", monkeypatch)
+    parsed = gsc.parse_filter_spec("brandedClassification:equals:BRANDED")
+    assert parsed == {
+        "dimension": "brandedClassification",
+        "operator": "equals",
+        "expression": "BRANDED",
+    }
+    groups = gsc.build_filter_groups(
+        filters=[parsed],
+        filter_lists=[
+            ("query", ["claude blog", "seo guide"]),
+            ("page", ["https://example.com/a?x=1&y=2#top", "https://example.com/b.html"]),
+        ],
+    )
+    assert len(groups) == 3
+    assert groups[1]["filters"][0]["operator"] == "includingRegex"
+    # RE2 rejects unnecessary escapes like "\ " or "\&" or "\#"
+    assert groups[1]["filters"][0]["expression"] == "^(?:claude blog|seo guide)$"
+    page_expr = groups[2]["filters"][0]["expression"]
+    assert r"\ " not in page_expr and r"\&" not in page_expr and r"\#" not in page_expr
+    assert r"\?" in page_expr and r"\." in page_expr
+    with pytest.raises(ValueError):
+        gsc.parse_filter_spec("query:badop:foo")
+
+
+def test_ga4_uses_api_core_retry_not_execute_with_retries(monkeypatch):
+    ga4 = load_script("ga4_report", monkeypatch)
+    seen = []
+
+    class FakeClient:
+        def run_report(self, request, retry=None):
+            seen.append(retry)
+            return SimpleNamespace(rows=[], property_quota=None)
+
+    monkeypatch.setattr(ga4, "_build_ga4_client", lambda: FakeClient())
+    report = ga4.organic_traffic_report("123456")
+    assert report["error"] is None
+    assert "untrusted_data_notice" in report
+    assert len(seen) == 2
+    assert seen[0] is ga4._GA4_RETRY
 
 
 def test_psi_and_crux_send_the_key_in_a_header_not_the_url(monkeypatch, capture_server):
@@ -301,6 +356,7 @@ def test_status_classification_ignores_digits_inside_urls(monkeypatch):
     error = HttpError(500, "backend error", url="https://indexing.googleapis.com/v3/urlNotifications:publish?url=/jobs/4039")
     service = PublishService([error])
     module = indexing_module(monkeypatch, service)
+    monkeypatch.setattr(sys.modules["google_auth"].time, "sleep", lambda _s: None)
     result = module.notify_url("https://example.com/jobs/4039")
     assert "Owner access" not in result["error"]
     assert "Invalid URL" not in result["error"]
@@ -684,3 +740,35 @@ def test_nlp_slow_drip_response_hits_the_wall_clock_deadline(monkeypatch):
         stop.set()
         server.shutdown()
         server.server_close()
+
+
+def test_request_with_retries_does_not_retry_connection_error_on_post(monkeypatch):
+    requests = pytest.importorskip("requests")
+    auth = load_script("google_auth", monkeypatch)
+    monkeypatch.setattr(auth.time, "sleep", lambda _s: None)
+
+    calls = 0
+
+    def fail_conn(method, url, **kwargs):
+        nonlocal calls
+        calls += 1
+        raise requests.exceptions.ConnectionError("remote disconnected after POST body")
+
+    monkeypatch.setattr(requests, "request", fail_conn)
+    with pytest.raises(requests.exceptions.ConnectionError):
+        auth.request_with_retries("POST", "https://example.com/nlp", max_attempts=3)
+    assert calls == 1
+
+    # ConnectTimeout before establishing a connection IS safe to retry on POST
+    ct_calls = 0
+
+    def fail_connect_then_ok(method, url, **kwargs):
+        nonlocal ct_calls
+        ct_calls += 1
+        if ct_calls == 1:
+            raise requests.exceptions.ConnectTimeout("connect timed out")
+        return SimpleNamespace(status_code=200, headers={})
+
+    monkeypatch.setattr(requests, "request", fail_connect_then_ok)
+    resp = auth.request_with_retries("POST", "https://example.com/nlp", max_attempts=3)
+    assert resp.status_code == 200 and ct_calls == 2

@@ -1,11 +1,8 @@
 # Google Search Currentness Playbook
 
-Verified against Google-owned sources on 2026-10-11. The ledger was reviewed
-again on 2026-10-29 for Search Central documentation updates through
-2026-10-26; sections below that this review did not touch keep the earlier
-date. Treat product announcements as product context, not evidence of a
-ranking factor. Use `data/google-updates.json` for the machine-readable source
-ledger.
+Verified against Google-owned sources on 2026-12-02. Treat product
+announcements as product context, not evidence of a ranking factor. Use
+`data/google-updates.json` for the machine-readable source ledger.
 
 Resolve the ledger in this order:
 
@@ -41,12 +38,13 @@ events automatically.
 
 ## Core and Spam Update Analysis
 
-The latest confirmed ranking event is the September 2026 spam update. Google
-says it began on September 24, applies globally and to all languages, and may
-take up to two weeks to complete, and its status dashboard marked the rollout
-complete as of October 8. Google did not publish a target profile. Collect one
-full post-rollout week (October 15 or later) before comparison. Until then,
-record impact as `PENDING_OBSERVATION`.
+The latest completed ranking event is the November 2026 core update, which
+rolled out from November 10 to November 24, 2026. Collect one full post-rollout
+week (December 1, 2026 or later) before comparison; until then, record impact
+as `PENDING_OBSERVATION`. On November 24, 2026 Google also preannounced a
+December 2026 core update scheduled for December 2026; avoid mixing November
+and December comparison windows once it begins. The September 2026 spam update
+(September 24 to October 8) is a closed prior window.
 
 1. Confirm the named update's start and end on the Search Status Dashboard.
 2. Wait at least one full week after completion.
@@ -61,17 +59,18 @@ record impact as `PENDING_OBSERVATION`.
 ## Search Console Data Anomalies
 
 Check Google's data-anomalies page before attributing a reporting change to a
-ranking update. Google records these August 2026 logging defects:
+ranking update. Google records these 2026 logging defects:
 
 - August 13: lower reported Discover clicks and impressions, including lower
   generative-AI Discover impressions for properties with that report.
 - August 13 through August 17: lower reported impressions in the generative-AI
-  Search report.
+  Search report (restored per Google's August 21 update; do not describe as an
+  ongoing loss).
+- November 9 through November 11: lower reported impressions in the
+  generative-AI Search performance report. Because this overlapped the start of
+  the November 10 core update, do not treat it as a real visibility drop.
 
-These defects affect logging only. They begin before the August 18 spam update,
-so their dates cannot be used as evidence that the spam rollout caused an
-August 13 through August 17 decline. Google's August 21 update says the missing
-generative-AI report data was restored. Do not describe it as an ongoing loss.
+These defects affect logging only and cannot support a ranking-update diagnosis.
 
 ## Canonical Reevaluation
 
@@ -84,16 +83,37 @@ Request Indexing in URL Inspection is separate from the Indexing API. The
 Indexing API remains restricted to eligible JobPosting and
 BroadcastEvent/VideoObject pages.
 
-## October 2026 Documentation Updates
+## October and November 2026 Documentation Updates
 
 Documentation changes, not ranking events. Cite the ledger entries for detail.
 
+- Ranking Hub (November 24): new `/search/docs/ranking` section covering
+  ranking principles, staying informed on updates/preannouncements, and
+  submitting ranking feedback.
+- Generative AI controls (November 24): `gen-ai-controls` distinguishes AI
+  model training from RAG grounding and documents the Search Console
+  `Settings > Search generative AI` control (separate from classic Search
+  indexing and `Google-Extended`).
+- Attribution and factuality (November 24): `gen-ai-attribution-factuality`
+  documents query fan-out, grounding/corroboration checks, and inline/card/carousel
+  links in AI Overviews and AI Mode.
+- Back-button hijacking FAQ (November 23): added to Spam Policies malicious
+  practices section.
+- Search Analytics API expansion (November 16): adds `brandedClassification`,
+  `type: "webMultimodal"`, and `filterLists` (dedicated gen-AI UI reports still
+  have no documented API endpoint).
+- Identifying Search traffic (November 12) and CDN crawling (November 11):
+  use `HTTP Referer` alongside Search Console; prevent CDN cache-miss origin
+  overload and false Googlebot blocks from bot protection.
+- Shared AI training control (October 30): Google announced support plans for
+  the IETF AIPREF `robots.txt` token; opting out without an explicit
+  `Google-Extended` rule maps to disallowing `Google-Extended`.
 - URL structure (October 23): hyphens, not underscores, between words; readable
   words over ID numbers; URLs are case sensitive; no slug length limit is given.
-- Control what you share (October 21): one page now lists noindex, robots.txt
-  for images and video, robots meta, `data-nosnippet`, `X-Robots-Tag` and a
-  site-wide Search generative AI control in Search Console. The page does not
-  describe how that control works, so do not claim a mechanism.
+- Control what you share (October 21): collects `noindex`, `robots.txt` for
+  images/video, robots meta, `data-nosnippet`, `X-Robots-Tag`, and the Search
+  Console Search generative AI control (mechanism now documented in
+  `gen-ai-controls`).
 - User-generated spam (October 26): consider `noindex` for posts from new
   users, `nofollow` or `ugc` on links in untrusted content, and watch the Page
   Indexing report for spikes. Relevant to comment sections.
@@ -176,7 +196,9 @@ report the review as unverified and do not generate a review or rating.
 
 ## Google Ads API Currentness
 
-Google Ads API v25.2 was released on 2026-09-23. Check Google's release notes
+Google Ads API moved to a twice-monthly release cadence with v26 (2026-10-14),
+v26.1 (2026-10-28), and v26.2 (2026-11-11); v25.x remains supported until
+August 2027 and v26.x until November 2027. Check Google's release notes
 and support table together before changing a versioned path or client library.
 The repository's existing Python client constraint may lag the current client
 release. Dependency updates require an offline compatibility test for Keyword
@@ -243,3 +265,13 @@ clear page identity, and useful media.
 - https://developers.google.com/search/docs/appearance/snippet
 - https://blog.google/products-and-platforms/products/search/search-io-2026/
 - https://blog.google/products-and-platforms/products/search/explore-web-generative-ai-search/
+- https://status.search.google.com/incidents/WLxcJyC6jMWMfryxsKMc
+- https://status.search.google.com/incidents/AXrqxXXdtSjj3672ux7X
+- https://developers.google.com/search/docs/ranking
+- https://developers.google.com/search/docs/fundamentals/gen-ai-controls
+- https://developers.google.com/search/docs/fundamentals/gen-ai-attribution-factuality
+- https://developers.google.com/search/docs/essentials/spam-policies#back-button-hijacking-faq
+- https://developers.google.com/search/blog/2026/11/search-analytics-api-update
+- https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
+- https://developers.google.com/search/blog/2026/11/crawling-cdn
+- https://developers.google.com/search/blog/2026/10/ai-training-control

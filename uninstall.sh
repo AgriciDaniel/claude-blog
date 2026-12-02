@@ -29,37 +29,9 @@ run_ownership_engine() {
 }
 
 main() {
-    local SKILL_DIR="${HOME}/.claude/skills"
-    local AGENT_DIR="${HOME}/.claude/agents"
     local MANIFEST="${HOME}/.claude/claude-blog-manifest.txt"
     local SCRIPT_DIR
     local FORCE_ADOPT=0
-    local package_skills=(
-        "blog-analyze" "blog-audio" "blog-audit" "blog-brand" "blog-brief"
-        "blog-calendar" "blog-cannibalization" "blog-chart" "blog-cluster"
-        "blog-decay" "blog-discourse" "blog-factcheck" "blog-flow" "blog-geo"
-        "blog-google" "blog-image" "blog-locale-audit" "blog-localize"
-        "blog-multilingual" "blog-notebooklm" "blog-outline" "blog-persona"
-        "blog-repurpose" "blog-rewrite" "blog-schema" "blog-seo-check"
-        "blog-strategy" "blog-style" "blog-taxonomy" "blog-translate"
-        "blog-write"
-    )
-    local helper_scripts=(
-        "analyze_blog.py" "blog_preflight.py" "blog_render.py" "blog_hygiene.py" "cognitive_load.py"
-        "discourse_research.py" "generate_hero.py" "load_untrusted_root.py"
-        "lint_prose.py" "sync_flow.py"
-        "ai_citation_score.py" "content_decay.py" "quality_gate.py" "style_learn.py"
-        "check_google_currentness.py" "check_secrets.py" "consistency_check.py" "dependency_smoke.py"
-        "installer_ownership.py" "sync_google_updates.py" "validate_public_release.py"
-    )
-    local agent_files=(
-        "blog-researcher.md" "blog-reviewer.md" "blog-seo.md"
-        "blog-translator.md" "blog-writer.md"
-    )
-
-    # Retain the explicit package inventories for cross-platform sync checks and
-    # legacy review. The ownership engine below never applies a wildcard delete.
-    : "${SKILL_DIR}" "${AGENT_DIR}" "${package_skills[*]}" "${helper_scripts[*]}" "${agent_files[*]}"
 
     local arg
     for arg in "$@"; do
@@ -90,6 +62,15 @@ main() {
         echo "  On macOS install a current Python (for example: brew install python@3.12) and open a new terminal." >&2
         return 1
     fi
+    # Keep uninstall floor at 3.11 (not 3.11.5) so users on Debian 12 (3.11.2)
+    # can still cleanly uninstall older installations.
+    if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+        local python3_version python3_path
+        python3_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || echo unknown)"
+        python3_path="$(command -v python3)"
+        echo "ERROR: python3 ${python3_version} (${python3_path}) found; python3 3.11+ is required for ownership-safe uninstall." >&2
+        return 1
+    fi
 
     if [ ! -e "${MANIFEST}" ] && [ ! -L "${MANIFEST}" ]; then
         echo "  No installation manifest found at ${MANIFEST}."
@@ -113,7 +94,44 @@ main() {
     if [ -n "${SCRIPT_DIR}" ] && [ -f "${SCRIPT_DIR}/scripts/installer_ownership.py" ]; then
         OWNERSHIP_ENGINE="${SCRIPT_DIR}/scripts/installer_ownership.py"
         OWNERSHIP_ARGS+=(--legacy-inventory "${SCRIPT_DIR}/data/legacy-install-ownership.json")
-    elif [ -f "${HOME}/.claude/scripts/installer_ownership.py" ]; then
+    elif [ ! -L "${MANIFEST}" ] && [ -f "${MANIFEST}" ] \
+        && [ ! -L "${HOME}/.claude/scripts/installer_ownership.py" ] \
+        && [ -f "${HOME}/.claude/scripts/installer_ownership.py" ]; then
+        # Verify the installed ownership engine against its v2 manifest SHA-256
+        # (matching uninstall.ps1) before executing it outside a repo checkout.
+        if ! python3 - "${MANIFEST}" "${HOME}/.claude/scripts/installer_ownership.py" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+manifest = Path(sys.argv[1])
+helper = Path(sys.argv[2])
+if manifest.is_symlink() or manifest.parent.is_symlink() or helper.is_symlink() or helper.parent.is_symlink():
+    raise SystemExit("refusing symlinked manifest, profile dir, or ownership helper")
+try:
+    receipt = json.loads(manifest.read_text(encoding="utf-8"))
+except Exception as exc:
+    raise SystemExit(f"cannot verify standalone ownership helper: invalid v2 receipt ({exc})")
+if not isinstance(receipt, dict) or receipt.get("schema_version") != 2 or receipt.get("owner") != "claude-blog-unix-installer":
+    raise SystemExit("cannot verify standalone ownership helper: invalid v2 receipt header")
+entries = receipt.get("files")
+expected = None
+if isinstance(entries, dict):
+    rec = entries.get(str(helper))
+    if isinstance(rec, dict):
+        expected = rec.get("sha256")
+elif isinstance(entries, list):
+    for item in entries:
+        if isinstance(item, dict) and item.get("path") == "scripts/installer_ownership.py":
+            expected = item.get("sha256")
+            break
+if not isinstance(expected, str) or len(expected) != 64:
+    raise SystemExit("cannot verify standalone ownership helper: missing sha256 in v2 receipt")
+actual = hashlib.sha256(helper.read_bytes()).hexdigest()
+if actual != expected:
+    raise SystemExit("the installed ownership helper was modified; run uninstall.sh from the reviewed repository")
+PY
+        then
+            return 1
+        fi
         OWNERSHIP_ENGINE="${HOME}/.claude/scripts/installer_ownership.py"
     else
         echo "ERROR: ownership engine is unavailable; use uninstall.sh from the complete reviewed repository." >&2

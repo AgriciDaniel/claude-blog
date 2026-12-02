@@ -36,7 +36,7 @@ python3 "$NOTEBOOKLM_RUN" ask_question.py --question 'Your question'
 python3 "$NOTEBOOKLM_RUN" ask_question.py --question '...' --notebook-id notebook-id
 
 # Query by URL directly
-python3 "$NOTEBOOKLM_RUN" ask_question.py --question '...' --notebook-url "https://..."
+python3 "$NOTEBOOKLM_RUN" ask_question.py --question '...' --notebook-url 'https://...'
 
 # JSON output for structured responses
 python3 "$NOTEBOOKLM_RUN" ask_question.py --question '...' --json
@@ -75,18 +75,18 @@ python3 "$NOTEBOOKLM_RUN" ask_question.py --question '...' --show-browser
 CRUD operations for the notebook library.
 
 ```bash
-# Add notebook (all metadata required)
+# Add notebook (all metadata required; always single-quote untrusted notebook strings)
 python3 "$NOTEBOOKLM_RUN" notebook_manager.py add \
-  --url "https://notebook.google.com/notebook/..." \
-  --name "Descriptive Name" \
-  --description "What this notebook contains" \
-  --topics "topic1,topic2,topic3"
+  --url 'https://notebook.google.com/notebook/...' \
+  --name 'Descriptive Name' \
+  --description 'What this notebook contains' \
+  --topics 'topic1,topic2,topic3'
 
 # List all notebooks
 python3 "$NOTEBOOKLM_RUN" notebook_manager.py list
 
 # Search by keyword (searches name, description, topics)
-python3 "$NOTEBOOKLM_RUN" notebook_manager.py search --query "keyword"
+python3 "$NOTEBOOKLM_RUN" notebook_manager.py search --query 'keyword'
 
 # Set active notebook (default for queries without --notebook-id)
 python3 "$NOTEBOOKLM_RUN" notebook_manager.py activate --id notebook-id
@@ -113,7 +113,7 @@ python3 "$NOTEBOOKLM_RUN" notebook_manager.py stats
 # Query the notebook to learn its content first
 python3 "$NOTEBOOKLM_RUN" ask_question.py \
   --question 'What is the content of this notebook? What topics are covered?' \
-  --notebook-url "<URL>"
+  --notebook-url '<URL>'
 # Then use discovered info for the add command
 ```
 

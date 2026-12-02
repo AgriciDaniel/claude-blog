@@ -197,27 +197,9 @@ Structure content for readers and evidence-backed reuse:
 - **Entity clarity**: consistent terminology throughout (no synonym variation for key concepts)
 - **Structured data**: JSON-LD for Article/BlogPosting, Person, Organization, and BreadcrumbList; add Review/Product/Event only when genuinely applicable. FAQPage is optional entity markup only; do not use HowTo as a rich-result tactic.
 
-#### Off-Site Presence
+#### Off-Site Presence & Cross-Platform Monitoring
 
-Treat vendor-reported off-site citation percentages and channel multipliers as
-non-causal observations, not strategy targets.
-
-| Channel | Audience Role | Possible Action |
-|---------|---------------|-----------------|
-| YouTube | Strong discovery and demonstration surface when relevant | Companion videos for pillar posts |
-| Reddit | Community evidence and authentic discussion surface | Authentic participation in 3-5 relevant communities |
-| Review platforms | Third-party validation for B2B entities | Maintain profiles on G2, Capterra, or category-specific platforms |
-| Wikipedia/Wikidata | Optional public reference projects | Participate only when policy and independent notability warrant it |
-| Industry publications | Relevant third-party audiences | Expert commentary or study contributions when useful |
-
-#### Cross-Platform Monitoring
-
-- Track brand mentions in ChatGPT, Perplexity, Google AI Overviews
-- Track overlap by platform and query instead of assuming a universal overlap rate
-- Separate assistant citations from classic organic rankings in the monitoring log
-- Monitor monthly: search 10-20 target queries on each platform, log citations
-
-Reference: `${CLAUDE_SKILL_DIR}/../blog/references/geo-optimization.md` for detailed AI-citation SEO tactics.
+Treat vendor-reported off-site citation percentages and channel multipliers as non-causal observations, not strategy targets; align off-site channels with Step 6 below. Monitor brand mentions monthly across 10-20 target queries on ChatGPT, Perplexity, and Google AI Overviews, logging platform overlap and assistant citations separately from classic organic rankings. Reference: `${CLAUDE_SKILL_DIR}/../blog/references/geo-optimization.md`.
 
 ### Step 5.6: Content Scoring Targets
 
@@ -315,75 +297,10 @@ Reference: `${CLAUDE_SKILL_DIR}/../blog/references/distribution-playbook.md` for
 
 ### Step 8: Generate Strategy Document
 
-Output format:
-
-```
-# Blog Strategy: [Business Name]
-
-## Executive Summary
-[2-3 sentences on the strategic direction]
-
-## Audience
-[Segment summaries]
-
-## Content Pillars & Cluster Architecture
-[3-5 pillars with full hub-and-spoke cluster plans]
-[Internal linking map for each cluster]
-[Template assignments for each piece]
-
-## Competitive Positioning
-[How we differentiate - what unique value we bring]
-[Competitive AI Citation Map showing gaps to exploit]
-
-## AI Citation Surface Strategy
-[On-site optimization checklist]
-[Off-site presence plan with priority channels]
-[Platform-specific AI-citation SEO tactics]
-
-## Content Quality Standards
-[Scoring targets for all content]
-[E-E-A-T compliance requirements]
-
-## Distribution Channels
-[Priority channels with specific tactics]
-
-## Content Velocity
-- New posts: [N]/week
-- Freshness updates: [N]/month
-- Visual elements: [N] useful charts or images where they add information gain
-
-## 90-Day Roadmap
-### Month 1: Foundation
-- [ ] Publish [Pillar 1] guide + [N] supporting spokes
-- [ ] Set up YouTube channel / Reddit profiles
-- [ ] Establish measurement dashboard
-- [ ] Complete competitive AI citation audit
-
-### Month 2: Expansion
-- [ ] Publish [Pillar 2] guide + [N] supporting spokes
-- [ ] First freshness update cycle
-- [ ] Begin Reddit/YouTube distribution
-- [ ] Launch off-site presence on review platforms
-
-### Month 3: Optimization
-- [ ] Audit all posts with `/blog analyze` (80+ as the planning goal for existing posts)
-- [ ] Optimize lowest-scoring posts
-- [ ] Publish [Pillar 3] guide
-- [ ] Review AI citation metrics across all platforms
-- [ ] Adjust strategy based on data
-
-## Measurement
-[KPIs and tracking approach - traditional SEO + AI citation metrics]
-
-## Reference Documents
-- `${CLAUDE_SKILL_DIR}/../blog/references/internal-linking.md` - Hub-and-spoke model, anchor text rules
-- `${CLAUDE_SKILL_DIR}/../blog/references/distribution-playbook.md` - Channel tactics and templates
-- `${CLAUDE_SKILL_DIR}/../blog/references/geo-optimization.md` - AI-citation SEO tactics (legacy filename)
-- `${CLAUDE_SKILL_DIR}/../blog/references/content-templates.md` - 12 content templates with structures
-
-## Next Steps
-1. Run `/blog calendar` to create the first month's editorial calendar
-2. Run `/blog brief` for the first pillar page
-3. Run `/blog write` to generate the first article
-4. Set up AI citation monitoring for target queries
-```
+Produce `# Blog Strategy: [Business Name]` covering:
+1. **Executive Summary** (2-3 sentences on strategic direction) and **Audience** (2-3 segment profiles)
+2. **Content Pillars & Cluster Architecture** (3-5 pillars with Cluster Build Plan tables, internal linking maps, and template assignments)
+3. **Competitive Positioning** (differentiation signals + Competitive AI Citation Map) and **AI Citation Surface Strategy** (on-site checklist, off-site priority channels, platform-specific tactics)
+4. **Content Quality Standards** (90+ delivery gate for new posts, 80+ planning goal for existing posts, E-E-A-T requirements) and **Distribution Channels & Velocity** (posts/week, freshness updates/month, useful visual coverage)
+5. **90-Day Roadmap** (Month 1 Foundation: Pillar 1 + measurement + AI citation audit; Month 2 Expansion: Pillar 2 + freshness cycle + distribution; Month 3 Optimization: `/blog analyze` audit + lowest-scoring rewrites + Pillar 3 + metric review)
+6. **Measurement** (Step 7 KPIs), **References** (`internal-linking.md`, `distribution-playbook.md`, `geo-optimization.md`, `content-templates.md`), and **Next Steps** (`/blog calendar`, `/blog brief`, `/blog write`, AI citation monitoring).

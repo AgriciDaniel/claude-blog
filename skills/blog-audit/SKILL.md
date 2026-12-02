@@ -72,7 +72,7 @@ Run canonical analyzer output first and use it as the source of per-post scores:
 ```bash
 BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"
 case "$BLOG_SCRIPT_DIR" in /*) ;; *) echo "ERROR: script dir must be absolute" >&2; exit 1 ;; esac
-python3 "$BLOG_SCRIPT_DIR/analyze_blog.py" <blog-root> --batch --format json
+python3 "$BLOG_SCRIPT_DIR/analyze_blog.py" '<blog-root>' --batch --format json
 ```
 
 The analyzer returns `{"batch": true, "count": N, "results": [...]}` with the
@@ -188,7 +188,9 @@ Audit content freshness across all posts:
    - **High**: Volatile topic, stale sources or statistics, or GSC decay
    - **Medium**: Evergreen topic with aging examples, links, or screenshots
    - **Low**: Recently validated or stable reference content
-4. Estimate refresh effort per post:
+4. Estimate refresh effort per post (follow "Content Update and Pruning Lifecycle"
+   in `${CLAUDE_SKILL_DIR}/../blog/references/google-landscape-2026.md`; cosmetic
+   link or typo fixes must not bump `dateModified` or sitemap `<lastmod>`):
    - Light refresh: Update statistics, check links (1-2 hours)
    - Moderate refresh: Rewrite sections, add new data (3-4 hours)
    - Heavy refresh: Full rewrite recommended (5+ hours)

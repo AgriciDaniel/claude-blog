@@ -195,8 +195,9 @@ def _verify_not_symlink(path: Path) -> None:
         raise ValueError(f"Refusing to write through symlink: {path}")
 
     nofollow = getattr(os, "O_NOFOLLOW", 0)
+    binary = getattr(os, "O_BINARY", 0)
     try:
-        fd = os.open(path, os.O_RDONLY | nofollow)
+        fd = os.open(path, os.O_RDONLY | nofollow | binary)
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             raise ValueError(f"Refusing to write through symlink: {path}") from exc
@@ -207,7 +208,13 @@ def _verify_not_symlink(path: Path) -> None:
 
 def _open_temp_no_follow(path: Path) -> tuple[int, Path]:
     """Create a same-directory temp file without following symlinks."""
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
     for _ in range(100):
         candidate = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
         try:
@@ -354,7 +361,7 @@ def remove_mcp(use_global: bool, as_json: bool = False) -> None:
 
 
 def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
-    """Configure MCP server. Project mode uses env-expansion only (never literal key)."""
+    """Configure MCP server using env-expansion only (never writes a literal key)."""
     if not api_key or not api_key.strip():
         emit_error("API key cannot be empty.", as_json)
     api_key = api_key.strip()
@@ -366,29 +373,24 @@ def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
         )
     path = get_config_path(use_global, quiet=as_json)
 
-    # Safety: project mode must never write a literal key into a tracked file.
+    # Safety: project mode must never write a config into a git-tracked file.
     if not use_global and _is_git_tracked(path):
         gitignore = path.parent / ".gitignore"
-        ignored = ".mcp.json" in gitignore.read_text() if gitignore.exists() else False
-        if not ignored:
-            message = (
-                f"{path} is tracked by git and .gitignore does not exclude .mcp.json. "
-                f"Add '.mcp.json' to {gitignore} and run: git rm --cached .mcp.json, "
-                "or use --global to write to ~/.claude/settings.json instead."
-            )
-            if as_json:
-                emit_error(message, as_json, exit_code=2)
-            print(f"REFUSING: {path} is tracked by git and .gitignore does not exclude .mcp.json.")
-            print("Either:")
-            print(f"  1. Add '.mcp.json' to {gitignore} and run: git rm --cached .mcp.json")
-            print("  2. Use --global to write to ~/.claude/settings.json instead (recommended).")
-            sys.exit(2)
+        message = (
+            f"{path} is tracked by git. Untrack it first with `git rm --cached .mcp.json` "
+            f"and add '.mcp.json' to {gitignore}, or use --global to write to "
+            "~/.claude/settings.json instead."
+        )
+        if as_json:
+            emit_error(message, as_json, exit_code=2)
+        print(f"REFUSING: {message}")
+        sys.exit(2)
 
     config = load_config(path)
     config.setdefault("mcpServers", {})
 
-    # Project mode: env-expansion only. Global mode: literal value (file is user-private + chmod 600).
-    key_value = ENV_PLACEHOLDER if not use_global else api_key
+    # Both project and global modes use env-expansion so literal API keys are never persisted on disk.
+    key_value = ENV_PLACEHOLDER
 
     config["mcpServers"][MCP_NAME] = {
         "command": "npx",
@@ -406,7 +408,7 @@ def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
         "package": PINNED_PACKAGE,
         "model": DEFAULT_MODEL,
         "config": str(path),
-        "uses_env_placeholder": not use_global,
+        "uses_env_placeholder": True,
         "warning": (
             "Pinned package @ycse/nanobanana-mcp@1.1.1 only accepts preview image model IDs. "
             "Those preview IDs shut down on 2026-06-25 (https://ai.google.dev/gemini-api/docs/deprecations), "
@@ -423,22 +425,20 @@ def setup_mcp(api_key: str, use_global: bool, as_json: bool = False) -> None:
     print(f"  Model:   {DEFAULT_MODEL}")
     print(f"  Config:  {path}")
     print("  Warning: pinned package uses preview image model IDs shut down on 2026-06-25.")
-    if not use_global:
-        print()
-        print("Project mode uses env-expansion (never writes literal key).")
-        print("Add this line to your shell rc (~/.bashrc or ~/.zshrc),")
-        print("substituting the API key you just entered for <YOUR_KEY>:")
-        # VULN-S01 (v1.9.1): do NOT echo the literal key. Terminal scrollback,
-        # tmux logs, and recording sessions all preserve stdout. Mask the
-        # value; the user already entered it, so a placeholder + first/last
-        # 4-char hint is enough to confirm the intended export.
-        masked = _mask_api_key(api_key)
-        print(f"  export GOOGLE_AI_API_KEY=<YOUR_KEY>   # hint: {masked}")
-        print("Then restart your shell + Claude Code.")
-    else:
-        print()
-        print(f"File mode set to 0600 (user-private).")
-        print("Restart Claude Code for changes to take effect.")
+    print()
+    mode_label = "Global" if use_global else "Project"
+    print(f"{mode_label} mode uses env-expansion (never writes a literal API key to disk).")
+    if use_global:
+        print("File mode set to 0600 (user-private).")
+    print("Add this line to your shell rc (~/.bashrc or ~/.zshrc),")
+    print("substituting the API key you just entered for <YOUR_KEY>:")
+    # VULN-S01 (v1.9.1): do NOT echo the literal key. Terminal scrollback,
+    # tmux logs, and recording sessions all preserve stdout. Mask the
+    # value; the user already entered it, so a placeholder + first/last
+    # 4-char hint is enough to confirm the intended export.
+    masked = _mask_api_key(api_key)
+    print(f"  export GOOGLE_AI_API_KEY=<YOUR_KEY>   # hint: {masked}")
+    print("Then restart your shell + Claude Code.")
     print(f"Generated images saved to: ~/Documents/nanobanana_generated/")
 
 
@@ -497,7 +497,8 @@ def main() -> None:
             print("Image models may require a paid tier or billing-enabled project.")
             print()
             try:
-                api_key = input("Enter your Google AI API key: ")
+                import getpass
+                api_key = getpass.getpass("Enter your Google AI API key (input hidden): ")
             except (EOFError, KeyboardInterrupt):
                 emit_error("No input received. Provide --key-file or set GOOGLE_AI_API_KEY.", args.json)
 

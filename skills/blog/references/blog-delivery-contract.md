@@ -31,7 +31,7 @@ All gates run sequentially inside step 6 of the canonical delivery sequence belo
 
 This is the one authoritative order for `/blog write`, `/blog rewrite`,
 translations and localizations. `blog-write`, `blog-rewrite`, the `blog`
-orchestrator and `blog-write/references/delivery.md` carry short versions that
+orchestrator and `skills/blog-write/references/delivery.md` carry short versions that
 link here. If any of them disagrees with this section, this section wins.
 
 Draft folder `D`, slug `S`. Helpers always run from the trusted absolute scripts
@@ -79,8 +79,9 @@ That command only clears the counter; it runs no gates.
    roots and the nonce. The reviewer has no Write tool: it returns the report as
    text, and the **orchestrator saves that text verbatim to `D/review.md`** (no
    edits, no reformatting, no added or removed lines). The report contains
-   `Nonce: <hex>`, five category scores, the overall score, the P0 list and
-   `BLOCKING: true|false (reason)`.
+   `Nonce: <hex>`, five category scores, the overall score, the P0 list,
+   `BLOCKING: true|false (reason)`, and the required machine-readable
+   `<!-- review-verdict:v1 {...} -->` JSON block.
 6. **Gates.** `python3 "$BLOG_SCRIPT_DIR/blog_preflight.py" --draft "$D" --strict`
    (each failed full run counts toward the cap of 3; passing runs do not).
 7. **Loop.** If a gate blocks, fix the cause, then repeat from step 2 or 3 as
@@ -227,14 +228,21 @@ five gates with its own external review nonce after its last translation or
 localization change. A locale that has not passed remains a draft and must not
 be reported as complete or publication-ready.
 
-The blocking decision is emitted as the last line of the reviewer scorecard, in the format:
+The blocking decision is emitted at the end of the reviewer scorecard with a
+human-readable `BLOCKING: true|false (reason)` line followed by a single
+machine-readable `<!-- review-verdict:v1 {...} -->` JSON block:
 
 ```
-BLOCKING: true (Overall 87/100 below threshold; P0 on heuristic 5)
-BLOCKING: false (cleared review gate)
+BLOCKING: false (cleared review gate; 92/100 overall, no P0)
+<!-- review-verdict:v1
+{"schema_version": 1, "nonce": "<32-hex>", "blocking": false, "reason": "cleared review gate", "overall_score": 92, "categories": {"Content Quality": 28, "SEO Optimization": 23, "E-E-A-T Signals": 14, "Technical Elements": 13, "AI Citation Readiness": 14}, "p0_open": []}
+-->
 ```
 
-Machine-readable by `scripts/blog_preflight.py` so the orchestrator does not have to parse the human-readable scorecard.
+`scripts/blog_preflight.py` validates `review-verdict:v1` fail-closed (single
+block, unique JSON keys, integer category scores summing to `overall_score`,
+nonce match, empty `p0_open` when `blocking` is `false`, and consistency with
+outer prose). Legacy prose-only verdicts are rejected in v2.4.0+.
 
 The reviewer has no Write tool and returns its report as text. The orchestrator saves that text verbatim to `<draft-folder>/review.md` (step 5). Shown to the user on success ("here is why this passed") and on final failure ("here is why this is still blocked after 3 failed gate runs").
 
@@ -344,18 +352,16 @@ equals the sum of the five category scores; Gate 4 rejects a card whose numbers
 disagree. See the draft-stage rule in `quality-scoring.md` for items a draft
 cannot evidence.
 
-## Optional status companion
+## Read-only preflight status inspection
 
-Blog Studio (an optional plugin on the `blog-studio` branch of this repository,
-installed as `blog-studio@agricidaniel-blog`; it needs claude-blog 2.3.2 or
-later) reads the additive `evidence` object in `preflight-report.json`
-(`schema_version`, `run_id`, `contract_version`, `engine`, `started_at`,
-`finished_at`, `requested_gates`, `completed_gates`, `inputs`, `inputs_unchanged`,
-`outputs`). The `scripts/blog_studio_status.py` inspector checks run scope and
-local fingerprints without executing gates. Missing, legacy, partial or stale
+`scripts/blog_studio_status.py` reads the additive `evidence` object in
+`preflight-report.json` (`schema_version`, `run_id`, `contract_version`,
+`engine`, `started_at`, `finished_at`, `requested_gates`, `completed_gates`,
+`inputs`, `inputs_unchanged`, `outputs`) and checks run scope and local
+fingerprints without executing gates. Missing, legacy, partial or stale
 evidence cannot establish full preflight success. Fingerprints describe
 freshness, not authenticated approval. The five gates and the reviewer remain
 the delivery authority. Manual checks run the gates with
-`blog_preflight.py --manual-check` (Blog Studio's Run checks uses it): they do
-not reset nonces and never touch the repair counter. Run `blog_preflight.py --project-root <dir>` to anchor a run inside
-a project; stdout modes, other flags and exit codes are unchanged.
+`blog_preflight.py --manual-check`: they do not reset nonces and never touch
+the repair counter. Run `blog_preflight.py --project-root <dir>` to anchor a
+run inside a project; stdout modes, other flags and exit codes are unchanged.

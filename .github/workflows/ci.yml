@@ -20,6 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       matrix:
         # Every pinned dependency publishes wheels for 3.13 and 3.14 (checked
@@ -157,6 +158,7 @@ jobs:
 
   validate-skills:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -204,6 +206,7 @@ jobs:
 
   lint-markdown:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, SHA-pinned, closes VULN-503
         with:
@@ -239,6 +242,7 @@ jobs:
     # found 31 markdown em-dashes the v1.8.2/v1.8.3 cleanup scripts missed.
     # The actual check is `scripts/lint_prose.py` (fence-aware + backtick-aware).
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, SHA-pinned
         with:
@@ -256,6 +260,7 @@ jobs:
     # version. Added v1.8.4 after the 5th audit found SKILL.md:19 still
     # said "1.8.0" while every other surface had moved to 1.8.3.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, SHA-pinned
         with:
@@ -265,7 +270,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pytest
-        run: pip install pytest
+        run: python3 -m pip install "pytest>=8.0,<10.0"
       - name: Run version-coherence pytest (canonical source v1.8.6+)
         # Replaces the prior heredoc duplicate. tests/test_version_coherence.py
         # is now the single source of truth; local devs and CI run the same
@@ -276,6 +281,7 @@ jobs:
   brain-changes:
     name: Detect brain changes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       changed: ${{ steps.filter.outputs.changed }}
     steps:
@@ -314,6 +320,12 @@ jobs:
     # Brain gate. Pull requests without Brain changes retain the fast path.
     if: ${{ github.event_name == 'push' || needs.brain-changes.outputs.changed == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Deterministic structural/provenance clock for PR & push CI so calendar
+      # rollover never breaks unrelated PRs; run verify_source_ledger.py without
+      # CLAUDE_BLOG_BRAIN_AS_OF during scheduled source-refresh sprints.
+      CLAUDE_BLOG_BRAIN_AS_OF: "2026-11-11"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, SHA-pinned
         with:
@@ -344,6 +356,7 @@ jobs:
 
   unix-installers:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -367,6 +380,7 @@ jobs:
 
   windows-installers:
     runs-on: windows-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -384,3 +398,48 @@ jobs:
         if: matrix.shell == 'pwsh'
         shell: pwsh
         run: ./tests/windows/windows_installer_ownership_smoke.ps1
+
+  windows-test:
+    # Run cross-platform Python unit and browser-gate regressions on Windows so
+    # O_BINARY, CRLF hashing, and dir_fd fallbacks cannot regress silently.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, SHA-pinned
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, SHA-pinned
+        with:
+          # Not 3.12: the newest Windows build of 3.12 is 3.12.10 (python.org
+          # ships no Windows installers for security-only releases), and its
+          # html.parser is quadratic on unclosed tags (fixed in 3.12.12 and
+          # 3.13.6), so the hostile-markup linearity test takes minutes there.
+          python-version: "3.13"
+
+      - name: Install dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Install Patchright Chromium
+        run: python -m patchright install chromium
+
+      - name: Run Windows cross-platform test suite
+        env:
+          CLAUDE_BLOG_REQUIRE_BROWSER: "1"
+        run: >-
+          python -m pytest -v -rs
+          tests/test_windows_io_safety.py
+          tests/test_gate4_structured_verdict.py
+          tests/test_preflight_wave3.py
+          tests/test_analyze_blog.py
+          tests/test_analyze_hardening.py
+          tests/test_audio_wave3.py
+          tests/test_content_currency.py
+          tests/test_google_updates_ledger.py
+          tests/test_manifest_layout.py
+          tests/test_command_coherence.py
+          tests/test_version_coherence.py

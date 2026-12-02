@@ -485,12 +485,29 @@ def main():
         help="Comma-separated features: entities, sentiment, classify, moderate (default: entities,sentiment,classify)",
     )
     parser.add_argument("--api-key", help="API key override")
+    parser.add_argument(
+        "--allow-paid",
+        action="store_true",
+        help="Required for live billed Google Cloud Natural Language API calls.",
+    )
     parser.add_argument("--json", "-j", action="store_true", help="Output as JSON")
 
     args = parser.parse_args()
 
     if not args.text and not args.url:
         print("Error: Provide --text or --url to analyze.", file=sys.stderr)
+        sys.exit(1)
+
+    if not args.allow_paid:
+        err_msg = (
+            "Refusing billed Google Cloud Natural Language API call without --allow-paid. "
+            "Confirm explicit user approval for potential charges after the free tier, "
+            "then re-run with --allow-paid."
+        )
+        if args.json:
+            print(json.dumps({"error": err_msg}, indent=2))
+            sys.exit(1)
+        print(f"Error: {err_msg}", file=sys.stderr)
         sys.exit(1)
 
     features = [f.strip() for f in args.features.split(",")]

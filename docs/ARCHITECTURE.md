@@ -119,13 +119,13 @@ Each sub-skill is a standalone Claude Code skill with its own:
 | blog-geo | AI citation optimization audit | v1.0.0 |
 | blog-audit | Full-site blog health assessment | v1.0.0 |
 | blog-chart | Inline SVG charts (internal-only, invoked by write/rewrite) | v1.0.0 |
-| blog-image | AI image generation via Gemini (nanobanana-mcp) | v1.4.0 |
+| blog-image | AI image generation via direct Gemini API (`generate_hero.py --allow-paid`) | v1.4.0 |
 | blog-cannibalization | Keyword overlap detection across posts | v1.4.x |
 | blog-factcheck | Statistics verification against cited sources | v1.4.x |
 | blog-persona | Writing persona / voice profile management | v1.4.x |
 | blog-taxonomy | CMS tag / category management (WordPress, Shopify, Ghost, Strapi, Sanity) | v1.4.x |
 | blog-notebooklm | Source-grounded research via NotebookLM | v1.5.0 |
-| blog-audio | Audio narration via Gemini TTS (30 voices, 80+ languages) | v1.6.0 |
+| blog-audio | Audio narration via Gemini TTS (30 voices, over 130 languages on Flash 3.8) | v1.6.0 |
 | blog-google | Google API integration (PSI, CrUX, GSC, GA4, NLP, YouTube, Ads) | v1.6.5 |
 | blog-cluster | Semantic topic-cluster planning + execution (hub-and-spoke) | v1.7.0 |
 | blog-flow | FLOW framework prompts (find / optimize / win / prompts / sync) | v1.7.0 |
@@ -150,11 +150,11 @@ and `agents/blog-translator.md`).
 
 | Agent | Tools | Role |
 |-------|-------|------|
-| blog-researcher | WebSearch, WebFetch, Read, Grep, Glob | Find statistics, images, competitive data |
-| blog-writer | Read, Write, Edit, Grep, Glob | Write and rewrite optimized content |
+| blog-researcher | WebSearch, WebFetch | Network-only research (no local file Read/Grep/Glob to prevent local-data exfiltration) |
+| blog-writer | Read, Grep, Glob | Write and rewrite optimized content (returns text; orchestrator writes to validated draft path) |
 | blog-seo | Read, Grep, Glob | Technical SEO analysis and validation |
-| blog-reviewer | Read, Grep, Glob | Quality review and scoring; **BLOCKING in v1.9.0** (emits `BLOCKING: true\|false (reason)` line parsed by `scripts/blog_preflight.py` Gate 4) |
-| blog-translator | Read, Write, Edit, Grep, Glob | Multilingual translation (v1.7.0; no Bash for blast-radius safety) |
+| blog-reviewer | Read, Grep, Glob | Quality review and scoring; **BLOCKING in v1.9.0+** (emits `BLOCKING: true\|false (reason)` and required `<!-- review-verdict:v1 {...} -->` JSON block validated fail-closed by `scripts/blog_preflight.py` Gate 4) |
+| blog-translator | Read, Grep, Glob | Multilingual translation (returns text; orchestrator writes to validated `output_path`) |
 
 Agents are defined as markdown files with YAML frontmatter specifying their
 name, description, and available tools.
@@ -207,7 +207,7 @@ dependencies are stdlib-only or narrowly pinned.
 | `blog_hygiene.py` | Optional deterministic hygiene: lazy-load images and auto-TOC | v1.11.0 |
 | `blog_preflight.py` | Runs the 5-gate Blog Delivery Contract (Gates 1, 2, 3, 5 plus the Gate 4 nonce and digest checks); `--init-review-nonce` issues the review nonce | v1.9.0 |
 | `blog_render.py` | md -> html -> pdf renderer; XSS-safe JSON-LD via `</`->`<\/`; O_NOFOLLOW symlink refusal; frontmatter validation; embeds `blog-source-sha256`; refuses `.html` input | v1.9.0 |
-| `blog_studio_status.py` | Read-only inspector for the saved preflight report's `evidence` object; prints the status JSON the optional [Blog Studio](https://github.com/AgriciDaniel/claude-blog/tree/blog-studio/plugins/blog-studio) plugin displays (`--draft`, `--project-root`, `--expected-run`) | v2.3.2 |
+| `blog_studio_status.py` | Read-only inspector for the saved preflight report's `evidence` object; prints status JSON for `--draft`, `--project-root`, and `--expected-run` | v2.3.2 |
 | `check_google_currentness.py` | Checks the reviewed Google update ledger against official machine-readable feeds | Maintenance |
 | `check_secrets.py` | Fails on unadjudicated detect-secrets findings without printing raw values | Maintenance |
 | `cognitive_load.py` | Per-section concept-density analyzer (entities, numerics, jargon, forward refs, clause depth) | v1.8.0 |

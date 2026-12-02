@@ -59,13 +59,23 @@ except ImportError:  # pragma: no cover - exercised by a test that blocks the im
 
 
 def _project_version() -> str:
-    """Read the package version from pyproject.toml."""
+    """Read the package version from pyproject.toml or installed skills/blog/SKILL.md."""
+    root = Path(__file__).resolve().parent.parent
     try:
-        text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+        text = (root / "pyproject.toml").read_text(encoding="utf-8")
+        match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        if match:
+            return match.group(1)
     except OSError:
-        return "0.0.0"
-    match = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
-    return match.group(1) if match else "0.0.0"
+        pass
+    try:
+        skill = (root / "skills" / "blog" / "SKILL.md").read_text(encoding="utf-8")
+        match = re.search(r'^\s*version:\s*"?([0-9]+\.[0-9]+\.[0-9]+)"?', skill, re.MULTILINE)
+        if match:
+            return match.group(1)
+    except OSError:
+        pass
+    return "0.0.0"
 
 
 CONTRACT_REF = "skills/blog/references/blog-delivery-contract.md"
@@ -132,38 +142,36 @@ def _read_text_no_follow(path: Path) -> str:
     """Read text without following a symlink at the final path."""
     if path.is_symlink():
         raise ValueError(f"refusing to read symlink: {path}")
-    flags = os.O_RDONLY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     fd = os.open(path, flags)
     try:
         with os.fdopen(fd, "r", encoding="utf-8") as f:
+            fd = -1
             return f.read()
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        raise
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def _read_bytes_no_follow(path: Path) -> bytes:
     """Read bytes without following a symlink at the final path."""
     if path.is_symlink():
         raise ValueError(f"refusing to read symlink: {path}")
-    flags = os.O_RDONLY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     fd = os.open(path, flags)
     try:
         with os.fdopen(fd, "rb") as f:
+            fd = -1
             return f.read()
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        raise
+    finally:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def _atomic_write_json(
@@ -222,11 +230,11 @@ def _read_expected_review_nonce(draft: Path) -> tuple[str | None, str | None]:
     """Read the nonce from external verifier state."""
     path = _review_state_path(draft)
     try:
-        raw = path.read_text(encoding="utf-8")
+        raw = _read_text_no_follow(path)
         data = json.loads(raw)
     except FileNotFoundError:
         return None, f"review verifier state missing at {path}; run --init-review-nonce before dispatching blog-reviewer"
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, ValueError, json.JSONDecodeError) as e:
         return None, f"review verifier state unreadable at {path}: {e}"
     nonce = str(data.get("nonce", "")).strip().lower()
     if not re.fullmatch(r"[0-9a-f]{32}", nonce):
@@ -234,41 +242,60 @@ def _read_expected_review_nonce(draft: Path) -> tuple[str | None, str | None]:
     return nonce, None
 
 
-DIGEST_SUFFIXES = frozenset({".md", ".html", ".pdf", ".png", ".jpg", ".jpeg", ".webp"})
+DIGEST_SUFFIXES = frozenset({".md", ".html", ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".svg"})
+_DIGEST_IGNORED_DIRS = frozenset({"preview"})
+_DIGEST_IGNORED_FILES = frozenset({"review.md", "preflight-report.json", "capabilities.json"})
+
+
+_NESTED_ASSET_SUFFIXES = frozenset({".svg", ".png", ".jpg", ".jpeg", ".webp"})
+
+
+def _iter_digest_files(draft: Path) -> list[tuple[str, Path]]:
+    """Collect deliverable files under draft (top-level deliverables plus nested visual/chart assets, no symlinks)."""
+    items: list[tuple[str, Path]] = []
+    for root, dirs, files in os.walk(draft, followlinks=False):
+        root_path = Path(root)
+        is_top = root_path == draft
+        allowed_suffixes = DIGEST_SUFFIXES if is_top else _NESTED_ASSET_SUFFIXES
+        dirs[:] = sorted(
+            d for d in dirs
+            if not d.startswith(".")
+            and d not in _DIGEST_IGNORED_DIRS
+            and not (root_path / d).is_symlink()
+        )
+        for fname in sorted(files):
+            if fname.startswith("."):
+                continue
+            path = root_path / fname
+            rel = path.relative_to(draft).as_posix()
+            if rel in _DIGEST_IGNORED_FILES:
+                continue
+            if path.suffix.lower() not in allowed_suffixes or path.is_symlink() or not path.is_file():
+                continue
+            items.append((rel, path))
+    items.sort(key=lambda pair: pair[0])
+    return items
 
 
 def _draft_digest(draft: Path) -> str:
     """Hash the deliverable artifacts a review judges (not review.md or reports)."""
     digest = hashlib.sha256()
-    for path in sorted(draft.iterdir()):
-        if (path.name == "review.md" or path.name.startswith(".")
-                or path.suffix.lower() not in DIGEST_SUFFIXES
-                or path.is_symlink() or not path.is_file()):
-            continue
+    for rel, path in _iter_digest_files(draft):
         try:
-            content = hashlib.sha256(path.read_bytes()).digest()
-        except OSError:
+            content = hashlib.sha256(_read_bytes_no_follow(path)).digest()
+        except (OSError, ValueError):
             continue
-        digest.update(path.name.encode("utf-8") + b"\0" + content)
+        digest.update(rel.encode("utf-8") + b"\0" + content)
     return digest.hexdigest()
 
 
 def _artifact_digests(draft: Path) -> dict[str, str]:
-    """Return {file name: sha256 hex} for each deliverable a review judges.
-
-    Same file selection as ``_draft_digest`` (top-level md, html, pdf and hero
-    images; never review.md, dotfiles or symlinks), kept per file so Gate 4 can
-    name which artifact changed.
-    """
+    """Return {relative path: sha256 hex} for each deliverable a review judges."""
     digests: dict[str, str] = {}
-    for path in sorted(draft.iterdir()):
-        if (path.name == "review.md" or path.name.startswith(".")
-                or path.suffix.lower() not in DIGEST_SUFFIXES
-                or path.is_symlink() or not path.is_file()):
-            continue
+    for rel, path in _iter_digest_files(draft):
         try:
-            digests[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-        except OSError:
+            digests[rel] = hashlib.sha256(_read_bytes_no_follow(path)).hexdigest()
+        except (OSError, ValueError):
             continue
     return digests
 
@@ -279,14 +306,12 @@ STALE_REVIEW_FIX = "re-render, re-init the nonce and re-review"
 def _review_staleness(draft: Path) -> tuple[list[str], list[str], list[str]]:
     """Compare the draft with the digests stored by --init-review-nonce.
 
-    Returns (violations, warnings, stale file names). State written with
-    per-file ``artifact_digests`` makes any changed or removed artifact a
-    violation: the review judged a different draft. Older state that carries
-    only the aggregate ``draft_digest`` is not checked per file and keeps the
-    advisory warning, and state with neither field is not checked at all.
+    Returns (violations, warnings, stale file names). Any changed, removed, or
+    newly added deliverable artifact after the nonce was issued is a blocking
+    violation so unreviewed outputs cannot slip past Gate 4.
     """
     try:
-        data = json.loads(_review_state_path(draft).read_text(encoding="utf-8"))
+        data = json.loads(_read_text_no_follow(_review_state_path(draft)))
         recorded = data.get("artifact_digests")
         aggregate = data.get("draft_digest")
         if isinstance(recorded, dict):
@@ -304,12 +329,12 @@ def _review_staleness(draft: Path) -> tuple[list[str], list[str], list[str]]:
                         f"draft changed after the review nonce was issued: {name}; {STALE_REVIEW_FIX}"
                     )
                     stale.append(name)
-            added = sorted(set(current) - set(recorded))
-            warnings = [
-                f"artifact file added after the review nonce was issued: {name}; it was not part of the review"
-                for name in added
-            ]
-            return violations, warnings, stale
+            for name in sorted(set(current) - set(recorded)):
+                violations.append(
+                    f"draft changed after the review nonce was issued: {name} (file added after review); {STALE_REVIEW_FIX}"
+                )
+                stale.append(name)
+            return violations, [], stale
         if isinstance(aggregate, str) and aggregate != _draft_digest(draft):
             return [], [
                 "draft artifacts changed after --init-review-nonce; this review may be stale. "
@@ -376,7 +401,12 @@ def _iteration_lock(draft: Path):
         os.chmod(path.parent, 0o700)
     except OSError:
         pass
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    fd = os.open(
+        path,
+        os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0),
+        0o600,
+    )
+    win_locked = False
     try:
         try:
             import fcntl
@@ -384,14 +414,36 @@ def _iteration_lock(draft: Path):
             fcntl = None
         if fcntl is not None:
             fcntl.flock(fd, fcntl.LOCK_EX)
-        else:  # pragma: no cover - Windows best effort
-            try:
-                import msvcrt
-                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-            except (ImportError, OSError):
-                pass
+        else:  # pragma: no cover - Windows
+            import errno as _errno
+            import msvcrt
+            import time as _time
+
+            deadline = _time.monotonic() + 30.0
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    win_locked = True
+                    break
+                except OSError as exc:
+                    if exc.errno not in (_errno.EACCES, _errno.EDEADLK):
+                        raise
+                    if _time.monotonic() >= deadline:
+                        raise TimeoutError(
+                            f"timed out waiting for iteration lock: {path}"
+                        )
+                    _time.sleep(0.05)
         yield
     finally:
+        if win_locked:  # pragma: no cover - Windows
+            try:
+                import msvcrt
+
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
         os.close(fd)
 
 
@@ -603,13 +655,27 @@ def _resolve_public_http_url(url: str) -> tuple[bool, str | None, str | None, in
         return False, f"DNS resolution failed: {e}", None, None, []
     if not infos:
         return False, "DNS resolution returned no addresses", None, None, []
+    nat64_prefix = ipaddress.ip_network("64:ff9b::/96")
     for info in infos:
         addr_text = info[4][0]
         try:
-            addr = ipaddress.ip_address(addr_text)
+            addr = ipaddress.ip_address(addr_text.split("%", 1)[0])
         except ValueError:
             return False, f"invalid resolved address: {addr_text}", None, None, []
-        if not addr.is_global or addr.is_loopback or addr.is_link_local or addr.is_multicast or addr.is_unspecified:
+        embedded = getattr(addr, "ipv4_mapped", None) or getattr(addr, "sixtofour", None)
+        if embedded is None and addr in nat64_prefix:
+            embedded = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        if embedded is not None:
+            addr = embedded
+        if (
+            not addr.is_global
+            or addr.is_reserved
+            or getattr(addr, "is_site_local", False)
+            or addr.is_loopback
+            or addr.is_link_local
+            or addr.is_multicast
+            or addr.is_unspecified
+        ):
             return False, f"resolved address is not public: {addr}", None, None, []
     return True, None, host.lower().rstrip("."), port, list(infos)
 
@@ -879,8 +945,9 @@ CANONICAL_FIX = (
 )
 REPORT_LIMIT = 5
 DESCRIPTION_RANGE = (70, 165)
-ACTIVE_TAGS = frozenset({"iframe", "object", "embed", "frame", "frameset", "applet"})
+ACTIVE_TAGS = frozenset({"iframe", "object", "embed", "frame", "frameset", "applet", "base"})
 URL_ATTRIBUTES = frozenset({"href", "src", "action", "formaction", "xlink:href", "data", "poster", "background"})
+DATA_DISALLOWED_URL_ATTRIBUTES = frozenset({"href", "xlink:href", "action", "formaction", "data"})
 SVG_ANIMATION_VALUE_ATTRIBUTES = frozenset({"to", "from", "values"})
 EVENT_HANDLER_ATTRIBUTE = re.compile(r"on[a-z]+")
 
@@ -1025,10 +1092,14 @@ class _DocumentAudit(HTMLParser):
                     f'type="application/ld+json")'
                 )
         elif tag in ACTIVE_TAGS:
-            source = attrs.get("src") or attrs.get("data") or ""
+            source = attrs.get("src") or attrs.get("data") or attrs.get("href") or ""
             shown = f' src="{_snippet(source, 40)}"' if source else ""
             self.active.append(
-                f"<{tag}{shown}> element{where}; remove it (iframe, object, embed and frame are not allowed)"
+                f"<{tag}{shown}> element{where}; remove it (iframe, object, embed, frame and base are not allowed)"
+            )
+        elif tag == "meta" and (attrs.get("http-equiv") or "").strip().lower() == "refresh":
+            self.active.append(
+                f'<meta http-equiv="refresh" content="{_snippet(attrs.get("content"), 40)}"> element{where}; remove it'
             )
         for name, value in attrs.items():
             lowered = name.lower()
@@ -1038,12 +1109,25 @@ class _DocumentAudit(HTMLParser):
                     "remove the attribute"
                 )
             elif lowered in URL_ATTRIBUTES or (in_svg and lowered in SVG_ANIMATION_VALUE_ATTRIBUTES):
-                compact = re.sub(r"[\x00-\x20]+", "", value or "").lower()
-                if compact.startswith(("javascript:", "vbscript:")):
-                    self.active.append(
-                        f'{compact.split(":", 1)[0]}: URL in {lowered}="{_snippet(value, 40)}" on {label}{where}; '
-                        "replace it with a normal http(s) link or remove it"
-                    )
+                segments = (value or "").split(";") if (in_svg and lowered == "values") else [value or ""]
+                for segment in segments:
+                    compact = re.sub(r"[\x00-\x20]+", "", segment).lower()
+                    if compact.startswith(("javascript:", "vbscript:")):
+                        self.active.append(
+                            f'{compact.split(":", 1)[0]}: URL in {lowered}="{_snippet(value, 40)}" on {label}{where}; '
+                            "replace it with a normal http(s) link or remove it"
+                        )
+                        break
+                    if compact.startswith("data:") and (
+                        lowered in DATA_DISALLOWED_URL_ATTRIBUTES
+                        or (in_svg and lowered in SVG_ANIMATION_VALUE_ATTRIBUTES)
+                        or (lowered == "src" and compact.startswith("data:image/svg+xml"))
+                    ):
+                        self.active.append(
+                            f'data: URL in {lowered}="{_snippet(value, 40)}" on {label}{where}; '
+                            "replace it with a normal http(s) or local raster asset or remove it"
+                        )
+                        break
 
 
 def _audit_document(text: str) -> _DocumentAudit:
@@ -1161,10 +1245,15 @@ def _pillow_decode(data: bytes) -> dict[str, Any] | None:
         return None
     try:
         import io
-        from PIL import Image  # type: ignore
-        with Image.open(io.BytesIO(data)) as image:
-            image.load()
-            return {"format": (image.format or "").upper(), "width": image.size[0], "height": image.size[1]}
+        from PIL import Image, ImageFile  # type: ignore
+        prev_truncated = ImageFile.LOAD_TRUNCATED_IMAGES
+        ImageFile.LOAD_TRUNCATED_IMAGES = False
+        try:
+            with Image.open(io.BytesIO(data)) as image:
+                image.load()
+                return {"format": (image.format or "").upper(), "width": image.size[0], "height": image.size[1]}
+        finally:
+            ImageFile.LOAD_TRUNCATED_IMAGES = prev_truncated
     except Exception as exc:  # any decode failure means the file is not a usable image
         return {"error": f"image data does not decode ({type(exc).__name__}: {_snippet(exc, 80)})"}
 
@@ -1196,10 +1285,17 @@ def _hero_check(path: Path, data: bytes) -> tuple[list[str], dict[str, Any]]:
         )
         return violations, evidence
     if info.get("format") != expected:
-        violations.append(
-            f"{path.name} holds {info.get('format')} data but its extension says {expected}; rename it to "
-            f"hero.{ {'PNG': 'png', 'JPEG': 'jpg', 'WEBP': 'webp'}[info['format']] } or re-export it"
-        )
+        suggested_ext = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}.get(info.get("format") or "")
+        if suggested_ext:
+            violations.append(
+                f"{path.name} holds {info.get('format')} data but its extension says {expected}; rename it to "
+                f"hero.{suggested_ext} or re-export it"
+            )
+        else:
+            violations.append(
+                f"{path.name} holds unsupported {info.get('format') or 'unknown'} image data; "
+                "re-export it as PNG, JPEG, or WebP (at least 1200x630)"
+            )
     width, height = info.get("width") or 0, info.get("height") or 0
     if width < HERO_MIN_WIDTH or height < HERO_MIN_HEIGHT:
         violations.append(
@@ -1416,26 +1512,48 @@ def gate_2_format_completeness(draft_dir: Path, slug: str | None = None) -> dict
 
 
 def _guard_context_network(context: Any, root_resolved: Path) -> None:
-    """Confine a Gate 3 browser context to the draft folder.
+    """Confine a Gate 3 browser context to the draft folder using an allowlist.
 
-    HTTP(S) requests are aborted, file reads outside the draft are aborted,
-    and WebSocket connections are closed before they reach the network
-    (``route`` does not cover WebSockets). Service workers are blocked at
-    context creation by the caller.
+    Only local ``file:`` URLs (empty or ``localhost`` netloc, no symlinks
+    inside ``root_resolved``, resolved path confined to ``root_resolved``),
+    ``data:``, ``about:``, and blank schemes are allowed. All other requests
+    (including ``http:``, ``https:``, ``ftp:``, remote-host ``file:``,
+    ``blob:``, and extension schemes) are aborted, and WebSocket connections
+    are closed before they reach the network (``route`` does not cover
+    WebSockets). Service workers are blocked at context creation by the caller.
     """
     def route_guard(route):
-        parsed = urllib.parse.urlparse(route.request.url)
-        if parsed.scheme in ("http", "https"):
+        try:
+            parsed = urllib.parse.urlparse(route.request.url)
+        except ValueError:
             route.abort()
             return
         if parsed.scheme == "file":
-            try:
-                req_path = Path(urllib.request.url2pathname(parsed.path)).resolve()
-                req_path.relative_to(root_resolved)
-            except ValueError:
+            if (parsed.netloc or "").lower() not in ("", "localhost"):
                 route.abort()
                 return
-        route.continue_()
+            try:
+                raw_path = Path(urllib.request.url2pathname(parsed.path))
+                if raw_path.is_symlink():
+                    route.abort()
+                    return
+                req_path = raw_path.resolve()
+                rel = req_path.relative_to(root_resolved)
+                probe = root_resolved
+                for part in rel.parts:
+                    probe = probe / part
+                    if probe.is_symlink():
+                        route.abort()
+                        return
+            except (OSError, ValueError):
+                route.abort()
+                return
+            route.continue_()
+            return
+        if parsed.scheme in ("", "about", "data"):
+            route.continue_()
+            return
+        route.abort()
 
     context.route("**/*", route_guard)
     context.route_web_socket("**/*", lambda web_socket: web_socket.close())
@@ -1488,7 +1606,9 @@ def gate_3_visual_verification(draft_dir: Path, slug: str | None = None) -> dict
             3, "Visual Verification", False,
             [
                 "neither patchright nor playwright is installed; visual verification "
-                "is required. Run the documented environment setup before delivery"
+                "is required. Install with: pip install patchright markdown && "
+                "python3 -m patchright install chromium (or pip install -e '.[presentation]' "
+                "from a repo checkout) before delivery"
             ],
         )
 
@@ -1771,7 +1891,7 @@ def gate_3_visual_verification(draft_dir: Path, slug: str | None = None) -> dict
                     )
                 if not result["jsonLdValid"]:
                     violations.append(f"{vp['name']}: JSON-LD invalid or missing")
-                elif result["jsonLdType"] != "BlogPosting":
+                elif not _is_blogposting_type(result.get("jsonLdType")):
                     violations.append(f"{vp['name']}: JSON-LD @type != BlogPosting")
                 elif result["jsonLdMissingFields"]:
                     violations.append(f"{vp['name']}: JSON-LD missing fields: {result['jsonLdMissingFields']}")
@@ -1856,6 +1976,13 @@ def gate_3_visual_verification(draft_dir: Path, slug: str | None = None) -> dict
     return _gate_result(3, "Visual Verification", not violations, violations, warnings, per_viewport=per_viewport)
 
 
+def _is_blogposting_type(value: Any) -> bool:
+    """Return True when JSON-LD @type is 'BlogPosting' or a list containing it."""
+    if value == "BlogPosting":
+        return True
+    return isinstance(value, list) and "BlogPosting" in value
+
+
 def _rendered_jsonld_handoff(gate_3_result: dict[str, Any] | None) -> dict[str, Any]:
     """Derive an in-process Gate 5 schema handoff from conclusive Gate 3 data."""
     unavailable = {
@@ -1880,7 +2007,7 @@ def _rendered_jsonld_handoff(gate_3_result: dict[str, Any] | None) -> dict[str, 
 
     valid = all(
         result.get("jsonLdValid") is True
-        and result.get("jsonLdType") == "BlogPosting"
+        and _is_blogposting_type(result.get("jsonLdType"))
         and result.get("jsonLdMissingFields") == []
         and result.get("jsonLdVisibleConsistent") is True
         for result in results
@@ -3047,51 +3174,280 @@ REVIEW_CATEGORY_MAX = {
 }
 
 
-def _category_score_violations(text: str, overall: int) -> list[str]:
-    """Check reviewer category scores against the rubric and the overall score.
+REVIEW_VERDICT_MARKER_RE = re.compile(r"<!--\s*review-verdict\b", re.IGNORECASE)
+REVIEW_VERDICT_BLOCK_RE = re.compile(
+    r"<!--\s*review-verdict:v1\s*(\{.*?\})\s*-->",
+    re.DOTALL,
+)
+REVIEW_VERDICT_REQUIRED_KEYS = frozenset({
+    "schema_version",
+    "nonce",
+    "blocking",
+    "reason",
+    "overall_score",
+    "categories",
+    "p0_open",
+})
+REVIEW_VERDICT_OPTIONAL_KEYS = frozenset({
+    "baseline_overall_score",
+    "p0_resolved",
+})
+REVIEW_VERDICT_ALLOWED_KEYS = REVIEW_VERDICT_REQUIRED_KEYS | REVIEW_VERDICT_OPTIONAL_KEYS
+_CRITICAL_HEADING_RE = re.compile(r"^#{1,6}\s+Critical\b", re.IGNORECASE)
+_ANY_HEADING_RE = re.compile(r"^#{1,6}\s+")
+_BENIGN_CRITICAL_ITEM_RE = re.compile(
+    r"^(?:none|n/a|no\s+critical(?:\s+issues?)?(?:\s+(?:found|remain|remaining))?|zero\s+critical(?:\s+issues?)?)[.!]*$",
+    re.IGNORECASE,
+)
+_OPEN_P0_LINE_RE = re.compile(
+    r"^(?:(?:[-*+]|\d+\.)\s*)?(?:\*{1,2})?(?:\[P0\]|P0(?:\*{1,2})?\s*:)",
+    re.IGNORECASE,
+)
+_CRITICAL_FOOTER_BREAK_RE = re.compile(
+    r"^(?:---|Nonce:|BLOCKING:|zero\s+P0|no\s+P0\b)",
+    re.IGNORECASE,
+)
 
-    Reads `Category: N/MAX` and `| Category | N | MAX |` forms. All five
-    categories are required (the delivery contract and quality-scoring.md),
-    each score must fit its rubric maximum, and the overall must equal the sum
-    of the five category scores.
-    """
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _outer_prose_contradictions(outer_text: str) -> list[str]:
+    """Verify prose outside review-verdict:v1 does not hide unresolved Critical/P0 items."""
     violations: list[str] = []
-    found: dict[str, float] = {}
-    for name, maximum in REVIEW_CATEGORY_MAX.items():
-        number = r"(\d{1,3}(?:\.\d+)?)(?![\d.])"
-        pattern = re.compile(
-            re.escape(name) + r"(?:[ \t]*\([ \t]*\d+[ \t]*(?:pts?|points?)[ \t]*\))?[ \t]*[:|][ \t]*" + number
-            + r"(?:[ \t]*[/|][ \t]*" + number + ")?",
-            re.IGNORECASE,
-        )
-        values = {(float(m.group(1)), float(m.group(2)) if m.group(2) else None) for m in pattern.finditer(text)}
-        if not values:
-            violations.append(f"review.md is missing the {name} score")
+    in_critical = False
+    for raw in outer_text.splitlines():
+        line = raw.strip()
+        if not line:
             continue
-        if len({value for value, _stated in values}) > 1:
-            violations.append(f"review.md contains conflicting {name} scores")
+        if _CRITICAL_HEADING_RE.match(line):
+            in_critical = True
             continue
-        value, stated = next(iter(values))
-        stated_maxima = {stated for _value, stated in values if stated is not None}
-        if stated_maxima - {maximum}:
-            violations.append(f"review {name} maximum {sorted(stated_maxima)[0]:g} does not match the rubric maximum {maximum}")
-        elif value > maximum:
-            violations.append(f"review {name} score {value:g}/{maximum} exceeds its maximum")
-        else:
-            found[name] = value
-    if not violations:
-        total = sum(found.values())
-        if abs(overall - total) > 1e-9:
-            violations.append(
-                f"review overall score {overall}/100 is inconsistent with its category scores "
-                f"(the five categories sum to {total:g}; the overall must equal that sum)"
-            )
+        if in_critical and (_ANY_HEADING_RE.match(line) or _CRITICAL_FOOTER_BREAK_RE.match(line)):
+            in_critical = False
+        if in_critical:
+            bullet_match = re.match(r"^(?:[-*+]|\d+\.)\s+(.*)$", line)
+            item = bullet_match.group(1).strip() if bullet_match else line
+            if item and not _BENIGN_CRITICAL_ITEM_RE.match(item):
+                violations.append(
+                    "review.md lists unresolved findings under Critical despite blocking=false"
+                )
+                break
+    in_resolved_p0 = False
+    for raw in outer_text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if _ANY_HEADING_RE.match(line):
+            in_resolved_p0 = bool(re.search(r"\bresolved\b", line, re.IGNORECASE))
+            continue
+        if in_resolved_p0:
+            continue
+        if _OPEN_P0_LINE_RE.match(line):
+            tail = re.sub(r"^(?:[-*+]|\d+\.)\s*", "", line)
+            tail = re.sub(r"^\*{0,2}\[?P0\]?\*{0,2}\s*[:\-]\s*", "", tail, flags=re.IGNORECASE).strip()
+            if tail and not _BENIGN_CRITICAL_ITEM_RE.match(tail):
+                violations.append("review.md lists an open P0 finding despite blocking=false")
+                break
     return violations
+
+
+def _gate_4_structured_verdict(
+    draft_dir: Path,
+    text: str,
+    expected_nonce: str,
+    verdict_matches: list[re.Match[str]],
+    marker_count: int,
+) -> dict:
+    """Validate a review-verdict:v1 JSON comment block fail-closed."""
+    if marker_count > 1 or len(verdict_matches) > 1:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains duplicate or conflicting review-verdict:v1 blocks"],
+        )
+    if len(verdict_matches) != marker_count:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains a malformed or unclosed review-verdict:v1 block"],
+        )
+
+    raw_json = verdict_matches[0].group(1)
+    try:
+        payload = json.loads(raw_json, object_pairs_hook=_unique_json_object)
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+        return _gate_result(
+            4, "Content Review", False,
+            [f"review-verdict:v1 block is invalid JSON: {exc}"],
+        )
+    if not isinstance(payload, dict):
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 block must be a JSON object"],
+        )
+
+    unknown = sorted(set(payload) - REVIEW_VERDICT_ALLOWED_KEYS)
+    missing = sorted(REVIEW_VERDICT_REQUIRED_KEYS - set(payload))
+    if unknown or missing:
+        errs: list[str] = []
+        if missing:
+            errs.append(f"review-verdict:v1 missing required fields: {', '.join(missing)}")
+        if unknown:
+            errs.append(f"review-verdict:v1 contains unknown fields: {', '.join(unknown)}")
+        return _gate_result(4, "Content Review", False, errs)
+
+    if type(payload["schema_version"]) is not int or payload["schema_version"] != 1:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 schema_version must be integer 1"],
+        )
+
+    nonce_val = payload["nonce"]
+    if not isinstance(nonce_val, str) or not re.fullmatch(r"[0-9a-f]{32}", nonce_val.lower()):
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 nonce must be a 32-character hex string"],
+        )
+    if nonce_val.lower() != expected_nonce:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review-verdict:v1 nonce does not match external verifier state; provenance check failed"],
+        )
+
+    outer_text = text[: verdict_matches[0].start()] + text[verdict_matches[0].end() :]
+    nonce_lines = re.findall(r"^\s*Nonce:\s*(.*)$", outer_text, re.MULTILINE | re.IGNORECASE)
+    if len(nonce_lines) > 1 or any(line.strip().lower() != expected_nonce for line in nonce_lines):
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains conflicting or malformed Nonce fields outside review-verdict:v1"],
+        )
+
+    stale_violations, stale_warnings, stale_files = _review_staleness(draft_dir)
+    if stale_violations:
+        return _gate_result(
+            4, "Content Review", False, stale_violations, stale_warnings,
+            stale_artifacts=stale_files,
+        )
+
+    blocking = payload["blocking"]
+    reason = payload["reason"]
+    if type(blocking) is not bool:
+        return _gate_result(4, "Content Review", False, ["review-verdict:v1 blocking must be boolean"])
+    if not isinstance(reason, str) or not reason.strip():
+        return _gate_result(4, "Content Review", False, ["review-verdict:v1 reason must be a non-empty string"])
+    reason = reason.strip()
+
+    outer_blocking_lines = [
+        line.strip()
+        for line in outer_text.splitlines()
+        if re.match(r"^\s*BLOCKING:", line, re.IGNORECASE)
+    ]
+    if len(outer_blocking_lines) > 1:
+        return _gate_result(
+            4, "Content Review", False,
+            ["review.md contains duplicate BLOCKING lines outside review-verdict:v1"],
+        )
+    for b_line in outer_blocking_lines:
+        bm = BLOCKING_PATTERN.fullmatch(b_line)
+        if not bm or not (bm.group(2) or "").strip() or (bm.group(1).lower() == "true") != blocking:
+            return _gate_result(
+                4, "Content Review", False,
+                ["review.md prose BLOCKING line conflicts with review-verdict:v1 or lacks a reason"],
+            )
+
+    if blocking:
+        return _gate_result(
+            4, "Content Review", False,
+            [f"reviewer blocked: {reason}"],
+            stale_warnings,
+            blocking=True, reason=reason,
+        )
+
+    metric_violations: list[str] = []
+    overall = payload["overall_score"]
+    score: int | None = None
+    if type(overall) is not int or not (0 <= overall <= 100):
+        metric_violations.append("review-verdict:v1 overall_score must be an integer in 0..100")
+    else:
+        score = overall
+        if score < 90:
+            metric_violations.append(f"review overall score {score}/100 is below 90")
+
+    categories = payload["categories"]
+    if not isinstance(categories, dict):
+        metric_violations.append("review-verdict:v1 categories must be an object")
+    else:
+        expected_cats = set(REVIEW_CATEGORY_MAX)
+        actual_cats = set(categories)
+        if actual_cats != expected_cats:
+            missing_cats = sorted(expected_cats - actual_cats)
+            extra_cats = sorted(actual_cats - expected_cats)
+            if missing_cats:
+                metric_violations.append(f"review-verdict:v1 missing categories: {', '.join(missing_cats)}")
+            if extra_cats:
+                metric_violations.append(f"review-verdict:v1 unknown categories: {', '.join(extra_cats)}")
+        else:
+            cat_sum = 0
+            cat_ok = True
+            for name, maximum in REVIEW_CATEGORY_MAX.items():
+                val = categories[name]
+                if type(val) is not int or not (0 <= val <= maximum):
+                    metric_violations.append(
+                        f"review-verdict:v1 {name} score {val!r} must be an integer in 0..{maximum}"
+                    )
+                    cat_ok = False
+                else:
+                    cat_sum += val
+            if cat_ok and score is not None and cat_sum != score:
+                metric_violations.append(
+                    f"review overall score {score}/100 is inconsistent with its category scores "
+                    f"(the five categories sum to {cat_sum}; the overall must equal that sum)"
+                )
+
+    baseline = payload.get("baseline_overall_score")
+    if baseline is not None:
+        if type(baseline) is not int or not (0 <= baseline <= 100):
+            metric_violations.append("review-verdict:v1 baseline_overall_score must be an integer in 0..100")
+        elif score is not None and score < baseline:
+            metric_violations.append(
+                f"rewrite score {score}/100 regressed below baseline score {baseline}/100"
+            )
+
+    p0_open = payload["p0_open"]
+    if not isinstance(p0_open, list) or not all(isinstance(item, str) for item in p0_open):
+        metric_violations.append("review-verdict:v1 p0_open must be a list of strings")
+    elif p0_open:
+        metric_violations.append(f"review-verdict:v1 lists {len(p0_open)} open P0 finding(s) despite blocking=false")
+
+    p0_resolved = payload.get("p0_resolved")
+    if p0_resolved is not None and (
+        not isinstance(p0_resolved, list) or not all(isinstance(item, str) for item in p0_resolved)
+    ):
+        metric_violations.append("review-verdict:v1 p0_resolved must be a list of strings")
+
+    metric_violations.extend(_outer_prose_contradictions(outer_text))
+
+    if metric_violations:
+        return _gate_result(
+            4, "Content Review", False, metric_violations, stale_warnings,
+            blocking=False, reason=reason, score=score,
+        )
+
+    return _gate_result(
+        4, "Content Review", True, [], stale_warnings,
+        blocking=False, reason=reason, score=score,
+    )
 
 
 def gate_4_content_review(draft_dir: Path) -> dict:
     """Check that the blog-reviewer agent has run and emitted review.md
-    with `BLOCKING: false`, a matching Nonce, and a machine-checkable score.
+    with a structured <!-- review-verdict:v1 {...} --> block, matching Nonce,
+    and machine-checkable score.
 
     Editorial style diagnostics such as phrase counts, type-token ratio, and
     sentence-length variance are never authorship classifiers or blocking
@@ -3112,118 +3468,24 @@ def gate_4_content_review(draft_dir: Path) -> dict:
     expected_nonce, nonce_error = _read_expected_review_nonce(draft_dir)
     if nonce_error or expected_nonce is None:
         return _gate_result(4, "Content Review", False, [nonce_error or "review verifier state missing"])
-    nonce_matches = list(NONCE_PATTERN.finditer(text))
-    nonce_fields = re.findall(r"^\s*Nonce:", text, re.MULTILINE | re.IGNORECASE)
-    if len(nonce_fields) > 1:
-        return _gate_result(4, "Content Review", False, ["review.md contains duplicate or conflicting Nonce fields"])
-    nonce_match = nonce_matches[0] if len(nonce_matches) == 1 else None
-    if not nonce_match:
+
+    marker_count = len(REVIEW_VERDICT_MARKER_RE.findall(text))
+    if marker_count > 1:
+        return _gate_result(
+            4, "Content Review", False,
+            [f"review.md contains duplicate review-verdict markers ({marker_count}); expected exactly one"],
+        )
+    verdict_matches = list(REVIEW_VERDICT_BLOCK_RE.finditer(text))
+    if not marker_count and not verdict_matches:
         return _gate_result(
             4, "Content Review", False,
             [
-                "review.md is missing the `Nonce: <hex>` line required for provenance. "
-                "The orchestrator must pass the nonce printed by --init-review-nonce "
-                "to the blog-reviewer agent."
+                "review.md is missing the required <!-- review-verdict:v1 {...} --> block; "
+                "legacy prose-only verdicts are not accepted in v2.4.0"
             ],
         )
-    actual_nonce = nonce_match.group(1).lower()
-    if actual_nonce != expected_nonce:
-        return _gate_result(
-            4, "Content Review", False,
-            ["review.md Nonce does not match external verifier state; provenance check failed"],
-        )
-    stale_violations, stale_warnings, stale_files = _review_staleness(draft_dir)
-    if stale_violations:
-        # The review judged different artifacts, so its score and decision say
-        # nothing about this draft. Report the cause alone.
-        return _gate_result(
-            4, "Content Review", False, stale_violations, stale_warnings,
-            stale_artifacts=stale_files,
-        )
-
-    non_empty = [line.strip() for line in text.splitlines() if line.strip()]
-    if not non_empty:
-        return _gate_result(4, "Content Review", False, ["review.md is empty"])
-    final_match = BLOCKING_PATTERN.fullmatch(non_empty[-1])
-    all_decisions = [BLOCKING_PATTERN.fullmatch(line) for line in non_empty]
-    all_decisions = [m for m in all_decisions if m is not None]
-    if not final_match:
-        return _gate_result(
-            4, "Content Review", False,
-            ["review.md last non-empty line must be `BLOCKING: true|false (reason)`"],
-        )
-    if {m.group(1).lower() for m in all_decisions} == {"true", "false"}:
-        return _gate_result(
-            4, "Content Review", False,
-            ["review.md contains conflicting BLOCKING decisions"],
-        )
-
-    decision_fields = [line for line in non_empty if re.match(r"^BLOCKING:", line, re.IGNORECASE)]
-    if len(decision_fields) != 1:
-        return _gate_result(4, "Content Review", False, ["review.md must contain exactly one final BLOCKING decision"])
-    blocking = final_match.group(1).lower() == "true"
-    reason = (final_match.group(2) or "").strip()
-    if not reason:
-        return _gate_result(4, "Content Review", False, ["review.md final BLOCKING decision requires a non-empty reason"])
-    if blocking:
-        return _gate_result(
-            4, "Content Review", False,
-            [f"reviewer blocked: {reason or 'see review.md'}"],
-            blocking=True, reason=reason,
-        )
-    metric_violations: list[str] = []
-    score_matches = list(re.finditer(r"Overall Score:\s*(\d{1,3})\s*/\s*100", text, re.IGNORECASE))
-    score_fields = re.findall(r"Overall Score:", text, re.IGNORECASE)
-    score_match = score_matches[0] if len(score_matches) == 1 and len(score_fields) == 1 else None
-    if len(score_fields) > 1:
-        metric_violations.append("review.md contains duplicate or conflicting Overall Score fields")
-    if not score_match:
-        metric_violations.append("review.md missing machine-readable Overall Score: N/100")
-        score = None
-    else:
-        score = int(score_match.group(1))
-        if score < 0 or score > 100:
-            metric_violations.append(f"review overall score {score}/100 is outside 0..100")
-        elif score < 90:
-            metric_violations.append(f"review overall score {score}/100 is below 90")
-
-    if score is not None and 0 <= score <= 100:
-        metric_violations.extend(_category_score_violations(text, score))
-
-    # Accept the existing no/zero P0 forms only as affirmative fields or
-    # complete decision clauses. Substring matching would accept negation
-    # such as "There are not zero P0 issues" or "zero P0 issues except ...".
-    clearance_field = re.compile(
-        r"(?:[-*]\s+)?(?:no|zero)\s+P0s?(?:\s+issues?)?"
-        r"(?:\s+(?:found|remain|remaining|outstanding))?[.!]?",
-        re.IGNORECASE,
-    )
-    affirmative_lines = {line for line in non_empty if clearance_field.fullmatch(line)}
-    decision_clauses = [clause.strip() for clause in re.split(r"[;,]", reason)]
-    affirmative_clauses = [clause for clause in decision_clauses if clearance_field.fullmatch(clause)]
-    if not affirmative_lines and not affirmative_clauses:
-        metric_violations.append("review missing an explicit affirmative no/zero P0 clearance")
-    else:
-        for line in non_empty:
-            if line in affirmative_lines:
-                continue
-            if line == non_empty[-1]:
-                remainder = reason
-                for clause in affirmative_clauses:
-                    remainder = remainder.replace(clause, "", 1)
-            else:
-                remainder = line
-            if re.search(r"\bP0s?\b", remainder, re.IGNORECASE):
-                if not re.match(r"^(?:[-*]\s*)?(?:resolved|cleared|fixed)\s+P0\s*:", line, re.IGNORECASE):
-                    metric_violations.append("review mentions P0 without a no/zero P0 clearance for that finding")
-                    break
-
-    if metric_violations:
-        return _gate_result(4, "Content Review", False, metric_violations, blocking=False, reason=reason, score=score)
-
-    return _gate_result(
-        4, "Content Review", True, [], stale_warnings,
-        blocking=False, reason=reason, score=score,
+    return _gate_4_structured_verdict(
+        draft_dir, text, expected_nonce, verdict_matches, marker_count
     )
 
 
@@ -3359,7 +3621,8 @@ def _run_preflight(args: argparse.Namespace, draft: Path, draft_identity: str) -
     """Run the requested gates. ``draft_identity`` is the path recorded in the report."""
     if args.reset_iterations:
         try:
-            _iteration_check(draft, reset=True)
+            with _iteration_lock(draft):
+                _iteration_check(draft, reset=True)
         except (OSError, ValueError) as e:
             print(f"ERROR: iteration counter reset refused: {e}", file=sys.stderr)
             return 1
@@ -3371,31 +3634,41 @@ def _run_preflight(args: argparse.Namespace, draft: Path, draft_identity: str) -
         print(nonce)
         return 0
 
-    # Fail closed from the first moment: a report left by an earlier passing run
-    # must not outlive a run that crashes or stops early (iteration cap).
     report_path = draft / "preflight-report.json"
-    previous_gates = _previous_report_gates(report_path)
-    try:
-        started = _incomplete_report(draft_identity, args.strict, "run started and has not finished")
-        if previous_gates:
-            # Crash safety must not erase the last diagnostic.
-            started["previous_gates"] = previous_gates
-        _atomic_write_json(report_path, started, indent=2)
-    except (OSError, ValueError) as e:
-        print(f"ERROR: preflight-report.json write refused: {e}", file=sys.stderr)
-        return 1
+
+    def _write_start_marker() -> tuple[list[Any], int | None]:
+        prev = _previous_report_gates(report_path)
+        try:
+            started = _incomplete_report(draft_identity, args.strict, "run started and has not finished")
+            if prev:
+                # Crash safety must not erase the last diagnostic.
+                started["previous_gates"] = prev
+            _atomic_write_json(report_path, started, indent=2)
+        except (OSError, ValueError) as e:
+            print(f"ERROR: preflight-report.json write refused: {e}", file=sys.stderr)
+            return prev, 1
+        return prev, None
 
     # The cap applies to full gate runs and to --gate runs with
     # --repair-attempt, never to --manual-check. Only a failed counted run
-    # (exit 1 under --strict) increments the counter. The lock spans the cap
-    # check, the gates and the increment, so concurrent runs cannot overrun.
+    # (exit 1 under --strict) increments the counter. The lock spans the start
+    # marker, cap check, gates, and increment so concurrent runs cannot clobber
+    # preflight-report.json or overrun the cap.
     if args.manual_check or not (args.gate is None or args.repair_attempt):
+        _prev, err_code = _write_start_marker()
+        if err_code is not None:
+            return err_code
         return _run_gates(args, draft, draft_identity)
     lock = contextlib.ExitStack()
     try:
         lock.enter_context(_iteration_lock(draft))
+        previous_gates, err_code = _write_start_marker()
+        if err_code is not None:
+            lock.close()
+            return err_code
         iteration_exit = _iteration_check(draft)
     except (OSError, ValueError) as e:
+        previous_gates = _previous_report_gates(report_path)
         lock.close()
         return _counter_failure(args, draft_identity, previous_gates, report_path, e)
     with lock:
@@ -3418,6 +3691,7 @@ def _run_preflight(args: argparse.Namespace, draft: Path, draft_identity: str) -
                 _write_iteration_count(draft, _iteration_state_path(draft), _read_iteration_count(draft) + 1)
             except (OSError, ValueError) as e:
                 print(f"ERROR: repair counter could not be updated: {e}", file=sys.stderr)
+                return 1
         return code
 
 

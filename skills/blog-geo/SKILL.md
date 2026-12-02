@@ -347,7 +347,7 @@ from the 15-point AI Citation Readiness category scored by `/blog analyze`), run
 ```bash
 BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"
 case "$BLOG_SCRIPT_DIR" in /*) ;; *) echo "ERROR: script dir must be absolute" >&2; exit 1 ;; esac
-python3 "$BLOG_SCRIPT_DIR/ai_citation_score.py" <file> --format markdown
+python3 "$BLOG_SCRIPT_DIR/ai_citation_score.py" '<file>' --format markdown
 ```
 
 It returns a non-calibrated 0-100 overall heuristic plus per-engine subscores

@@ -50,13 +50,13 @@ Run the local learner:
 ```bash
 BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"
 case "$BLOG_SCRIPT_DIR" in /*) ;; *) echo "ERROR: script dir must be absolute" >&2; exit 1 ;; esac
-python3 "$BLOG_SCRIPT_DIR/style_learn.py" <paths> --format markdown
+python3 "$BLOG_SCRIPT_DIR/style_learn.py" '<paths>' --format markdown
 ```
 
 For machine-readable output:
 
 ```bash
-python3 "$BLOG_SCRIPT_DIR/style_learn.py" <paths> --format json --output voice-profile.json
+python3 "$BLOG_SCRIPT_DIR/style_learn.py" '<paths>' --format json --output voice-profile.json
 ```
 
 For a VOICE.md-ready block (this replaces the whole file, so if `VOICE.md`
@@ -64,7 +64,7 @@ already exists, write to `voice-profile.md` first, show the user a diff, and
 overwrite only after they confirm):
 
 ```bash
-python3 "$BLOG_SCRIPT_DIR/style_learn.py" <paths> --format markdown --output VOICE.md
+python3 "$BLOG_SCRIPT_DIR/style_learn.py" '<paths>' --format markdown --output VOICE.md
 ```
 
 If fewer than the requested minimum sample count is supplied, warn and continue.

@@ -4,23 +4,28 @@
 #
 # Install (download first, then run so you can inspect it):
 #   irm https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.ps1 -OutFile install.ps1
-#   pwsh -File ./install.ps1 [-ForceAdopt]
+#   pwsh -File ./install.ps1 [-ForceAdopt] [-WithPresentation]
 #
 #   -ForceAdopt (or --force-adopt)
 #                           Replace installed files that were edited after
 #                           install, and tolerate a deleted managed file. Each
 #                           edited file is first copied to
 #                           ~/.claude/claude-blog-backups/<timestamp>/.
+#   -WithPresentation (or --with-presentation)
+#                           Opt-in: also install presentation extras (resolved
+#                           from PyPI without hash pinning) and run
+#                           `python -m patchright install chromium` for Gate 3.
 #   CLAUDE_BLOG_SKIP_PIP=1  Skip the optional Python dependency step.
 
 param(
     [switch]$ForceAdopt,
+    [switch]$WithPresentation,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$RemainingArguments
 )
 
 $ErrorActionPreference = "Stop"
-$ClaudeBlogVersion = "2.3.2"
+$ClaudeBlogVersion = "2.4.0"
 
 function Write-Color($Color, $Text) { Write-Host $Text -ForegroundColor $Color }
 
@@ -62,8 +67,9 @@ function Assert-ClaudeBlogGitInputs($Repo, $Ref, $Url, $UrlWasSupplied) {
     if ($Ref -notmatch '^[A-Za-z0-9][A-Za-z0-9._/+@-]*$' -or $Ref.Contains('..') -or $Ref.EndsWith('/') -or $Ref.EndsWith('.lock')) {
         throw "CLAUDE_BLOG_REF must be a tag, branch or commit name that does not start with '-': $Ref"
     }
-    if ($Url -match '^-' -or $Url -match '[\x00-\x1f\x7f]' -or $Url -match '^(ext|fd)::') {
-        throw "CLAUDE_BLOG_URL must be a repository URL or path that does not start with '-' and has no control characters or command transports."
+    $isAllowedUrl = ($Url -match '^https://\S+$') -or ($Url -match '^[A-Za-z]:[\\/]') -or ($Url -match '^\.\.?[\\/]') -or ($Url -match '^/[^/]')
+    if ($Url -match '^-' -or $Url -match '[\x00-\x1f\x7f]' -or $Url -match '::' -or -not $isAllowedUrl) {
+        throw "CLAUDE_BLOG_URL must be an https:// repository URL or local path with no control characters or remote helpers."
     }
 }
 
@@ -152,7 +158,7 @@ function Count-Files($Path) {
 
 function Test-Python311($PythonCommand) {
     try {
-        & $PythonCommand.Source -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" *> $null
+        & $PythonCommand.Source -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11, 5) else 1)" *> $null
         return $LASTEXITCODE -eq 0
     } catch { return $false }
 }
@@ -160,7 +166,7 @@ function Test-Python311($PythonCommand) {
 function Find-Python311 {
     # Windows ships python.exe and python3.exe Microsoft Store stubs that sit on
     # PATH but are not Python. Take the first candidate that really runs
-    # Python 3.11+; if none does, return the first one found so the caller can
+    # Python 3.11.5+; if none does, return the first one found so the caller can
     # report its version (or the missing interpreter) as before. The py launcher
     # is last and runs the default Python 3 install.
     $first = $null
@@ -190,7 +196,7 @@ function Test-PythonInVirtualEnvironment($PythonCommand) {
 function Write-VirtualEnvironmentHelp {
     Write-Color Yellow "  Install the extras in a virtual environment instead:"
     Write-Color Yellow "    python -m venv `$HOME\.claude-blog-venv"
-    Write-Color Yellow "    `$HOME\.claude-blog-venv\Scripts\python.exe -m pip install -r requirements.txt"
+    Write-Color Yellow "    `$HOME\.claude-blog-venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock"
     Write-Color Yellow "  Run the helper scripts with that python.exe. To skip this step on later runs: `$env:CLAUDE_BLOG_SKIP_PIP = '1'"
 }
 
@@ -268,6 +274,7 @@ function Main {
             $childArguments = @("-NoProfile", "-File", ('"' + $SelectedInstaller + '"'))
             # Forward the option only when set: an older selected ref may not declare it.
             if ($script:ForceAdoptRequested) { $childArguments += "-ForceAdopt" }
+            if ($script:WithPresentationRequested) { $childArguments += "-WithPresentation" }
             $child = Start-Process -FilePath $HostExecutable -ArgumentList $childArguments -NoNewWindow -Wait -PassThru
             if ($child.ExitCode -ne 0) { throw "selected ref installer failed with exit $($child.ExitCode)" }
             return
@@ -281,9 +288,9 @@ function Main {
 
         $PythonCmd = Find-Python311
         if (-not $PythonCmd) {
-            Write-Color Yellow "WARNING: Python not found. The scripts require Python 3.11+."
+            Write-Color Yellow "WARNING: Python not found. The scripts require Python 3.11.5+."
         } elseif (-not (Test-Python311 $PythonCmd)) {
-            Write-Color Yellow "WARNING: Python $(Get-PythonVersion $PythonCmd) found. The scripts require Python 3.11+."
+            Write-Color Yellow "WARNING: Python $(Get-PythonVersion $PythonCmd) found. The scripts require Python 3.11.5+."
         }
 
         $ClaudeDir = Join-Path $env:USERPROFILE ".claude"
@@ -302,7 +309,7 @@ function Main {
         } elseif (-not $PythonCmd) {
             Write-Color Yellow "  Skipped: Python not found. Manual install: pip install --user -r requirements.txt"
         } elseif (-not (Test-Python311 $PythonCmd)) {
-            Write-Color Yellow "  Skipped: Python 3.11+ is required for the dependencies."
+            Write-Color Yellow "  Skipped: Python 3.11.5+ is required for the dependencies."
             Write-VirtualEnvironmentHelp
         } elseif (-not (Test-PythonHasPip $PythonCmd)) {
             Write-Color Yellow "  Skipped: pip is not available for $($PythonCmd.Source)."
@@ -315,7 +322,12 @@ function Main {
                 $pipArguments = @("-m", "pip", "install", "--quiet")
                 $inVirtualEnvironment = Test-PythonInVirtualEnvironment $PythonCmd
                 if (-not $inVirtualEnvironment) { $pipArguments += "--user" }
-                $pipArguments += @("-r", ('"' + $reqFile + '"'))
+                $lockFile = Join-Path $ScriptDir "requirements.lock"
+                if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
+                    $pipArguments += @("--require-hashes", "-r", ('"' + $lockFile + '"'))
+                } else {
+                    $pipArguments += @("-r", ('"' + $reqFile + '"'))
+                }
                 $pipTemp = New-ClaudeBlogOwnedTempRoot 'pip' $env:CLAUDE_BLOG_TEST_PIP_GUID
                 $pipRoot = $pipTemp.Root
                 $pipToken = $pipTemp.Token
@@ -331,6 +343,22 @@ function Main {
                         Write-Color Green "  Python dependencies installed."
                         if (-not $inVirtualEnvironment) { Write-Color Green "  Installed into your user site-packages (pip --user), not system-wide." }
                         $retainPipLog = $false
+                        if ($script:WithPresentationRequested) {
+                            Write-Color White "Installing opt-in presentation extras and Chromium browser..."
+                            Write-Color Yellow "  Note: presentation extras are resolved from PyPI without hash pinning (unlike the default hash-locked install)."
+                            $presArgs = @("-m", "pip", "install", "--quiet")
+                            if (-not $inVirtualEnvironment) { $presArgs += "--user" }
+                            $presArgs += ('"' + $ScriptDir + '[presentation]"')
+                            $presProc = Start-Process -FilePath $PythonCmd.Source -ArgumentList $presArgs -NoNewWindow -Wait -PassThru
+                            if ($presProc.ExitCode -eq 0) {
+                                $crProc = Start-Process -FilePath $PythonCmd.Source -ArgumentList @("-m", "patchright", "install", "chromium") -NoNewWindow -Wait -PassThru
+                                if ($crProc.ExitCode -ne 0) {
+                                    Write-Color Yellow "  WARNING: patchright chromium download failed; run 'python -m patchright install chromium' manually."
+                                }
+                            } else {
+                                Write-Color Yellow "  WARNING: presentation extras install failed; install .[presentation] in a virtual environment."
+                            }
+                        }
                     } else {
                         $DependencyStatus = "failed"
                         Write-Color Yellow "  WARNING: pip install failed (exit $($proc.ExitCode)). The skills are installed; only the optional Python extras are missing."
@@ -400,7 +428,7 @@ function Main {
         Write-Color White "Optional: AI Features (same API key for both)"
         Write-Color Cyan  "  /blog image setup             Configure Gemini image generation"
         Write-Color Cyan  "  /blog audio setup             Configure Gemini TTS audio narration"
-        Write-Color White "  Requires: Google AI API key (free at https://aistudio.google.com/apikey)"
+        Write-Color White "  Requires: Google AI API key (create at https://aistudio.google.com/apikey; billed per image/TTS call)"
         Write-Color White ""
         Write-Color Yellow "Restart Claude Code to activate the new skill."
     } finally {
@@ -409,17 +437,20 @@ function Main {
 }
 
 $script:ForceAdoptRequested = [bool]$ForceAdopt
+$script:WithPresentationRequested = [bool]$WithPresentation
 foreach ($Argument in @($RemainingArguments | Where-Object { $null -ne $_ })) {
     switch ($Argument) {
         "--force-adopt" { $script:ForceAdoptRequested = $true }
+        "--with-presentation" { $script:WithPresentationRequested = $true }
         { $_ -in @("-h", "--help", "-?") } {
-            Write-Host "Usage: pwsh -File ./install.ps1 [-ForceAdopt | --force-adopt] [--help]"
-            Write-Host "  -ForceAdopt  Replace installed files edited after install (each is backed up to ~/.claude/claude-blog-backups/<timestamp>/ first)."
+            Write-Host "Usage: pwsh -File ./install.ps1 [-ForceAdopt | --force-adopt] [-WithPresentation | --with-presentation] [--help]"
+            Write-Host "  -ForceAdopt        Replace installed files edited after install (each is backed up to ~/.claude/claude-blog-backups/<timestamp>/ first)."
+            Write-Host "  -WithPresentation  Opt-in: also install presentation extras (resolved from PyPI without hash pinning) and download Chromium via patchright for Gate 3."
             Write-Host "  CLAUDE_BLOG_SKIP_PIP=1 skips the optional Python dependency step."
             exit 0
         }
         default {
-            [Console]::Error.WriteLine("ERROR: unknown option: $Argument (supported: -ForceAdopt, --force-adopt, --help)")
+            [Console]::Error.WriteLine("ERROR: unknown option: $Argument (supported: -ForceAdopt, --force-adopt, -WithPresentation, --with-presentation, --help)")
             exit 2
         }
     }

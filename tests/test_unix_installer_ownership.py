@@ -745,7 +745,7 @@ def test_old_python_error_is_actionable_for_stock_macos(tmp_path: Path) -> None:
     home, env = environment(tmp_path)
     shim_python(tmp_path, env, """#!/bin/sh
 case "$*" in
-  *'>= (3, 11)'*) exit 1 ;;
+  *'>= (3, 11'*) exit 1 ;;
   *'%d.%d.%d'*) echo 3.9.6 ;;
   *) exec "@REAL@" "$@" ;;
 esac

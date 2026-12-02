@@ -106,34 +106,41 @@ class _Response:
     def __exit__(self, *_exc):
         return False
 
-    def read(self):
+    def read(self, _limit=-1):
         return self._body
 
 
 def test_fetch_retries_once_after_a_url_error(monkeypatch):
     calls = []
 
-    def urlopen(request, timeout):
-        calls.append(request.full_url)
-        if len(calls) == 1:
-            raise urllib.error.URLError("temporary failure")
-        return _Response(b"ok")
+    class _FakeOpener:
+        def open(self, request, timeout):
+            calls.append(request.full_url)
+            if len(calls) == 1:
+                raise urllib.error.URLError("temporary failure")
+            return _Response(b"ok")
 
-    monkeypatch.setattr(MODULE.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(MODULE.urllib.request, "build_opener", lambda *_a: _FakeOpener())
     monkeypatch.setattr(MODULE.time, "sleep", lambda _seconds: None)
-    assert MODULE._fetch("https://example.test/feed", 1.0) == b"ok"
+    assert MODULE._fetch("https://developers.google.com/search/updates.xml", 1.0) == b"ok"
     assert len(calls) == 2
 
 
 def test_fetch_gives_up_after_the_second_url_error(monkeypatch):
     calls = []
 
-    def urlopen(request, timeout):
-        calls.append(1)
-        raise urllib.error.URLError("down")
+    class _FakeOpener:
+        def open(self, request, timeout):
+            calls.append(1)
+            raise urllib.error.URLError("down")
 
-    monkeypatch.setattr(MODULE.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(MODULE.urllib.request, "build_opener", lambda *_a: _FakeOpener())
     monkeypatch.setattr(MODULE.time, "sleep", lambda _seconds: None)
     with pytest.raises(urllib.error.URLError):
-        MODULE._fetch("https://example.test/feed", 1.0)
+        MODULE._fetch("https://developers.google.com/search/updates.xml", 1.0)
     assert len(calls) == 2
+
+
+def test_fetch_refuses_non_allowlisted_host():
+    with pytest.raises(ValueError, match="non-allowlisted"):
+        MODULE._fetch("https://example.test/feed", 1.0)

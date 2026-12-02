@@ -1,0 +1,603 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "en": {
+      "label": "English",
+      "auto_detect": false,
+      "summary_labels": [
+        "TL;?DR",
+        "key takeaway",
+        "the bottom line",
+        "what you.ll learn",
+        "at a glance",
+        "in brief"
+      ],
+      "about_patterns": [
+        "\\babout\\s+(?:us|the author|me)\\b",
+        "/about(?:[/?#]|$)"
+      ],
+      "contact_patterns": [
+        "\\bcontact\\b",
+        "/contact(?:[/?#]|$)"
+      ],
+      "first_person_patterns": [
+        "\\bI\\s+(?:found|discovered|tested|built|created|noticed|learned|experienced)\\b",
+        "\\b(?:we|our team)\\s+(?:tested|built|ran|analyzed|measured|conducted|found|discovered)\\b",
+        "\\bin (?:my|our) experience\\b",
+        "\\bfrom (?:my|our) (?:testing|research|analysis|work)\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:methodology|sample size|test setup|testing method|research method)\\b",
+        "\\b(?:we|I|our team)\\s+(?:tested|measured|analyzed|conducted)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bfor example\\b",
+        "\\bfor instance\\b",
+        "\\bsuch as\\b",
+        "\\blet's say\\b",
+        "\\bhere's (?:an|a) example\\b",
+        "\\be\\.g\\."
+      ],
+      "entity_definition_verbs": [
+        "is",
+        "are",
+        "refers to",
+        "means"
+      ],
+      "transition_words": [
+        "however", "therefore", "furthermore", "moreover", "additionally",
+        "consequently", "nevertheless", "meanwhile", "similarly", "likewise",
+        "nonetheless", "accordingly", "subsequently", "hence", "thus",
+        "in contrast", "on the other hand", "for example", "for instance",
+        "in addition", "as a result", "in other words", "that said",
+        "in particular", "specifically", "alternatively", "conversely",
+        "in fact", "notably", "importantly", "significantly"
+      ],
+      "topic_stopwords": [
+        "about", "after", "also", "and", "are", "but", "for", "from", "have",
+        "how", "into", "its", "not", "that", "the", "their", "this", "with",
+        "what", "when", "where", "which", "why", "your"
+      ],
+      "readability": {
+        "model": "flesch",
+        "label": "Flesch Reading Ease",
+        "syllable_mode": "english_textstat",
+        "a": 206.835,
+        "b": 1.015,
+        "c": 84.6,
+        "wpm": 238,
+        "good_min": 60,
+        "good_max": 70,
+        "ok_min": 55,
+        "ok_max": 75,
+        "pass_min": 45,
+        "pass_max": 80
+      }
+    },
+    "id": {
+      "label": "Indonesian",
+      "auto_detect": false,
+      "summary_labels": [
+        "jawaban singkat",
+        "ringkasan",
+        "intinya",
+        "singkatnya",
+        "TL;?DR"
+      ],
+      "about_patterns": [
+        "/tentang(?:-kami)?(?:[/?#]|$)",
+        "\\btentang kami\\b",
+        "\\bprofil (?:perusahaan|kami)\\b"
+      ],
+      "contact_patterns": [
+        "/kontak(?:[/?#]|$)",
+        "/hubungi(?:-kami)?(?:[/?#]|$)",
+        "\\bhubungi kami\\b",
+        "\\bkontak kami\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:kami|tim kami)\\s+(?:menguji|mengaudit|membedah|mengukur|menemukan|menangani|mencatat|menganalisis|membandingkan|mengelola)\\b",
+        "\\b(?:dari|berdasarkan|menurut)\\s+pengalaman kami\\b",
+        "\\bkasus yang (?:paling )?kami (?:ingat|tangani|temui)\\b",
+        "\\bdi akun (?:klien )?yang kami (?:audit|kelola|pegang)\\b",
+        "\\bdata internal(?: kami)?\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:metode|metodologi|sampel|ukuran sampel|data internal|dari \\d+ (?:akun|klien|kampanye))\\b",
+        "\\b(?:kami|tim kami)\\s+(?:menguji|mengukur|menganalisis|mengaudit|membedah|membandingkan)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bmisalnya\\b",
+        "\\bcontohnya\\b",
+        "\\bsebagai contoh\\b",
+        "\\bseperti\\b"
+      ],
+      "entity_definition_verbs": [
+        "adalah",
+        "merupakan",
+        "berarti",
+        "mengacu pada"
+      ],
+      "transition_words": [
+        "namun", "oleh karena itu", "selain itu", "sementara itu", "sebaliknya",
+        "akibatnya", "meskipun", "sebagai contoh", "misalnya", "artinya",
+        "dengan kata lain", "khususnya", "sehingga", "karena itu"
+      ],
+      "topic_stopwords": [
+        "yang", "dan", "dari", "untuk", "dengan", "pada", "dalam", "atau",
+        "ini", "itu", "juga", "akan", "bisa", "adalah", "tidak", "kami"
+      ],
+      "readability": {
+        "model": "flesch",
+        "label": "Flesch Reading Ease",
+        "syllable_mode": "english_textstat",
+        "a": 206.835,
+        "b": 1.015,
+        "c": 84.6,
+        "wpm": 238,
+        "good_min": 60,
+        "good_max": 70,
+        "ok_min": 55,
+        "ok_max": 75,
+        "pass_min": 45,
+        "pass_max": 80
+      }
+    },
+    "tr": {
+      "label": "Turkish",
+      "auto_detect": true,
+      "detect_chars": "ığşİĞŞ",
+      "summary_labels": [
+        "özet",
+        "özetle",
+        "kısaca"
+      ],
+      "about_patterns": [
+        "/biz-kimiz(?:[/?#]|$)",
+        "/hakk[ıi]m[ıi]zda(?:[/?#]|$)",
+        "\\bbiz kimiz\\b",
+        "\\bhakk[ıi]m[ıi]zda\\b"
+      ],
+      "contact_patterns": [
+        "/ilet[iİ]ş[iİ]m(?:[/?#]|$)",
+        "\\bilet[iİ]ş[iİ]m\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:biz|ekibimiz)\\s+(?:test ettik|oluşturduk|inceledik|ölçtük|analiz ettik|derledik|bulduk)\\b",
+        "\\b(?:kendi\\s+)?(?:kayıtlarımızdan|verilerimizden|analizimizden)\\s+(?:derlediğimiz|çıkardığımız|ölçtüğümüz)\\b",
+        "\\bportfolyomuzun\\b[^.\\n]{0,120}\\bsayımından çıkarıldı\\b",
+        "\\b(?:deneyimimize|tecrübemize) göre\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:yöntem|metodoloji|örneklem|örneklem büyüklüğü|test düzeni|araştırma yöntemi|sayım|kayıt)\\b",
+        "\\b(?:biz|ekibimiz)\\s+(?:test ettik|ölçtük|analiz ettik)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\börneğin\\b",
+        "\\bmesela\\b",
+        "\\börnek olarak\\b"
+      ],
+      "entity_definition_verbs": [
+        "anlamına gelir",
+        "demektir",
+        "ifade eder",
+        "bir"
+      ],
+      "transition_words": [
+        "ancak", "bu nedenle", "ayrıca", "bununla birlikte", "öte yandan",
+        "örneğin", "sonuç olarak", "dolayısıyla", "buna karşın", "özellikle",
+        "başka bir deyişle", "kısacası", "üstelik", "böylece"
+      ],
+      "topic_stopwords": [
+        "bir", "ve", "bu", "için", "ile", "olarak", "daha", "çok", "olan",
+        "gibi", "ise", "her", "kadar", "sonra", "önce", "üzerinde"
+      ],
+      "readability": {
+        "model": "atesman",
+        "label": "Atesman Reading Ease",
+        "compat_key": "atesman_reading_ease",
+        "syllable_mode": "turkish_vowels",
+        "vowels": "aeıioöuü",
+        "a": 198.825,
+        "b": 2.61,
+        "c": 40.175,
+        "wpm": 238,
+        "good_min": 50,
+        "good_max": 69,
+        "ok_min": 30,
+        "ok_max": 89,
+        "pass_min": 0,
+        "pass_max": 100
+      }
+    },
+    "fr": {
+      "label": "French",
+      "auto_detect": true,
+      "detect_stopwords": [
+        "les", "des", "une", "pour", "dans", "avec", "plus", "vous", "nous",
+        "sont", "cette", "mais", "comme", "tout", "aussi", "être", "fait"
+      ],
+      "summary_labels": [
+        "à retenir",
+        "points clés",
+        "en résumé",
+        "en bref",
+        "l'essentiel",
+        "TL;?DR"
+      ],
+      "about_patterns": [
+        "/a-propos(?:[/?#]|$)",
+        "/qui-sommes-nous(?:[/?#]|$)",
+        "\\bà propos\\b",
+        "\\bqui sommes-nous\\b"
+      ],
+      "contact_patterns": [
+        "/contact(?:[/?#]|$)",
+        "/nous-contacter(?:[/?#]|$)",
+        "\\bnous contacter\\b",
+        "\\bcontactez-nous\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:nous avons|notre équipe a|j'ai)\\s+(?:testé|mesuré|analysé|audité|constaté|observé|comparé|mené)\\b",
+        "\\bselon notre expérience\\b",
+        "\\bd'après (?:nos|mes) (?:tests|mesures|analyses|données)\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:méthodologie|échantillon|taille d'échantillon|protocole de test|méthode d'analyse)\\b",
+        "\\b(?:nous avons|notre équipe a|j'ai)\\s+(?:testé|mesuré|analysé|audité)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bpar exemple\\b",
+        "\\bnotamment\\b",
+        "\\btel que\\b",
+        "\\btels que\\b",
+        "\\btelle que\\b",
+        "\\btelles que\\b",
+        "\\bcomme par exemple\\b"
+      ],
+      "entity_definition_verbs": [
+        "est",
+        "sont",
+        "désigne",
+        "signifie",
+        "correspond à",
+        "représente"
+      ],
+      "transition_words": [
+        "cependant", "toutefois", "néanmoins", "pourtant", "par conséquent",
+        "donc", "ainsi", "en effet", "de plus", "en outre", "par ailleurs",
+        "en revanche", "au contraire", "par exemple", "notamment", "autrement dit",
+        "en résumé", "finalement", "dès lors"
+      ],
+      "topic_stopwords": [
+        "les", "des", "une", "pour", "dans", "avec", "sur", "par", "plus",
+        "vous", "nous", "sont", "cette", "mais", "comme", "tout", "aussi",
+        "entre", "sans", "sous", "vers", "chez", "leur", "leurs"
+      ],
+      "readability": {
+        "model": "kandel_moles",
+        "label": "Kandel-Moles Reading Ease",
+        "compat_key": "kandel_moles_reading_ease",
+        "syllable_mode": "french_mute_e",
+        "a": 207.0,
+        "b": 1.015,
+        "c": 73.6,
+        "wpm": 220,
+        "good_min": 40,
+        "good_max": 65,
+        "ok_min": 30,
+        "ok_max": 75,
+        "pass_min": 20,
+        "pass_max": 85
+      }
+    },
+    "es": {
+      "label": "Spanish",
+      "auto_detect": true,
+      "detect_stopwords": [
+        "los", "las", "una", "para", "con", "por", "como", "pero", "más",
+        "este", "esta", "entre", "sobre", "también", "cuando", "desde", "según"
+      ],
+      "summary_labels": [
+        "puntos clave",
+        "en resumen",
+        "resumen ejecutivo",
+        "lo esencial",
+        "en pocas palabras",
+        "TL;?DR"
+      ],
+      "about_patterns": [
+        "/sobre-nosotros(?:[/?#]|$)",
+        "/acerca-de(?:[/?#]|$)",
+        "\\bsobre nosotros\\b",
+        "\\bacerca de\\b",
+        "\\bquiénes somos\\b"
+      ],
+      "contact_patterns": [
+        "/contacto(?:[/?#]|$)",
+        "\\bcontacto\\b",
+        "\\bcontáctanos\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:probamos|medimos|analizamos|auditamos|comprobamos|encontramos|comparamos)\\b",
+        "\\ben nuestra experiencia\\b",
+        "\\bsegún (?:nuestras|mis) (?:pruebas|mediciones|análisis|datos)\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:metodología|muestra|tamaño de muestra|método de prueba|protocolo)\\b",
+        "\\b(?:probamos|medimos|analizamos|auditamos)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bpor ejemplo\\b",
+        "\\bcomo por ejemplo\\b",
+        "\\btales como\\b",
+        "\\ben concreto\\b"
+      ],
+      "entity_definition_verbs": [
+        "es",
+        "son",
+        "significa",
+        "se refiere a",
+        "consiste en"
+      ],
+      "transition_words": [
+        "sin embargo", "por lo tanto", "además", "asimismo", "no obstante",
+        "por consiguiente", "en cambio", "por otro lado", "por ejemplo",
+        "es decir", "en resumen", "en particular", "finalmente", "de hecho"
+      ],
+      "topic_stopwords": [
+        "los", "las", "una", "uno", "para", "con", "por", "como", "pero",
+        "más", "este", "esta", "estos", "estas", "entre", "sobre", "también",
+        "cuando", "desde", "según", "donde", "cual", "porque", "hacia"
+      ],
+      "readability": {
+        "model": "fernandez_huerta",
+        "label": "Fernandez-Huerta Reading Ease",
+        "compat_key": "fernandez_huerta_reading_ease",
+        "syllable_mode": "vowel_groups",
+        "vowels": "aeiouáéíóúü",
+        "a": 206.84,
+        "b": 1.02,
+        "c": 60.0,
+        "wpm": 230,
+        "good_min": 50,
+        "good_max": 70,
+        "ok_min": 40,
+        "ok_max": 80,
+        "pass_min": 30,
+        "pass_max": 90
+      }
+    },
+    "pt": {
+      "label": "Portuguese",
+      "auto_detect": true,
+      "detect_stopwords": [
+        "para", "com", "uma", "por", "mais", "como", "mas", "também",
+        "entre", "sobre", "quando", "pelo", "pela", "isso", "são", "não"
+      ],
+      "summary_labels": [
+        "pontos-chave",
+        "pontos principais",
+        "em resumo",
+        "resumo",
+        "o essencial",
+        "TL;?DR"
+      ],
+      "about_patterns": [
+        "/sobre(?:-nos)?(?:[/?#]|$)",
+        "/quem-somos(?:[/?#]|$)",
+        "\\bsobre nós\\b",
+        "\\bquem somos\\b"
+      ],
+      "contact_patterns": [
+        "/contato(?:[/?#]|$)",
+        "/contacto(?:[/?#]|$)",
+        "\\bentre em contato\\b",
+        "\\bfale conosco\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:testamos|medimos|analisamos|auditamos|comparamos|observamos|encontramos)\\b",
+        "\\bna nossa experiência\\b",
+        "\\bcom base em nossos (?:testes|dados|estudos)\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:metodologia|amostra|tamanho da amostra|método de teste|protocolo)\\b",
+        "\\b(?:testamos|medimos|analisamos|auditamos)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bpor exemplo\\b",
+        "\\btais como\\b",
+        "\\bcomo por exemplo\\b",
+        "\\bpor ex\\."
+      ],
+      "entity_definition_verbs": [
+        "é",
+        "são",
+        "significa",
+        "refere-se a",
+        "consiste em"
+      ],
+      "transition_words": [
+        "no entanto", "portanto", "além disso", "contudo", "todavia",
+        "entretanto", "consequentemente", "por outro lado", "por exemplo",
+        "ou seja", "em resumo", "assim", "logo", "de fato"
+      ],
+      "topic_stopwords": [
+        "para", "com", "uma", "uns", "umas", "por", "mais", "como", "mas",
+        "também", "entre", "sobre", "quando", "pelo", "pela", "isso", "este",
+        "esta", "são", "não", "nos", "das", "dos", "que"
+      ],
+      "readability": {
+        "model": "flesch_pt",
+        "label": "Flesch-Martins (PT) Reading Ease",
+        "compat_key": "flesch_pt_reading_ease",
+        "syllable_mode": "vowel_groups",
+        "vowels": "aeiouáàâãéêíóôõúü",
+        "a": 248.835,
+        "b": 1.015,
+        "c": 84.6,
+        "wpm": 230,
+        "good_min": 50,
+        "good_max": 75,
+        "ok_min": 40,
+        "ok_max": 85,
+        "pass_min": 25,
+        "pass_max": 95
+      }
+    },
+    "ru": {
+      "label": "Russian",
+      "auto_detect": true,
+      "detect_chars": "ёъыэЁЪЫЭ",
+      "detect_stopwords": [
+        "что", "как", "для", "или", "при", "это", "все", "так", "его",
+        "если", "уже", "только", "через", "между", "также", "чтобы", "более"
+      ],
+      "summary_labels": [
+        "ключевые выводы",
+        "главное",
+        "коротко",
+        "кратко",
+        "резюме",
+        "TL;?DR"
+      ],
+      "about_patterns": [
+        "/about(?:[/?#]|$)",
+        "/o-nas(?:[/?#]|$)",
+        "\\bо нас\\b",
+        "\\bоб авторе\\b"
+      ],
+      "contact_patterns": [
+        "/contacts?(?:[/?#]|$)",
+        "/kontakty(?:[/?#]|$)",
+        "\\bконтакты\\b",
+        "\\bсвязаться с нами\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:мы|наша команда)\\s+(?:протестировали|измерили|проанализировали|проверили|сравнили|обнаружили)\\b",
+        "\\bпо нашему опыту\\b",
+        "\\bна основе наших (?:данных|тестов|замеров)\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:методология|методика|выборка|размер выборки|условия теста|протокол)\\b",
+        "\\b(?:мы|наша команда)\\s+(?:протестировали|измерили|проанализировали|проверили)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bнапример\\b",
+        "\\bв частности\\b",
+        "\\bк примеру\\b",
+        "\\bтакие как\\b"
+      ],
+      "entity_definition_verbs": [
+        "это",
+        "является",
+        "означает",
+        "представляет собой"
+      ],
+      "transition_words": [
+        "однако", "поэтому", "кроме того", "более того", "тем не менее",
+        "следовательно", "например", "в частности", "с другой стороны",
+        "другими словами", "в результате", "в итоге", "таким образом"
+      ],
+      "topic_stopwords": [
+        "что", "как", "для", "или", "при", "это", "все", "так", "его",
+        "если", "уже", "только", "через", "между", "также", "чтобы", "более",
+        "когда", "после", "перед", "этого", "этой", "этих"
+      ],
+      "readability": {
+        "model": "oborneva",
+        "label": "Flesch-Oborneva (RU) Reading Ease",
+        "compat_key": "oborneva_reading_ease",
+        "syllable_mode": "cyrillic_vowels",
+        "vowels": "аеёиоуыэюя",
+        "a": 206.835,
+        "b": 1.3,
+        "c": 60.1,
+        "wpm": 200,
+        "good_min": 45,
+        "good_max": 70,
+        "ok_min": 30,
+        "ok_max": 80,
+        "pass_min": 15,
+        "pass_max": 90
+      }
+    },
+    "uk": {
+      "label": "Ukrainian",
+      "auto_detect": true,
+      "detect_chars": "іїєґІЇЄҐ",
+      "detect_stopwords": [
+        "що", "як", "для", "або", "при", "це", "всі", "так", "його",
+        "якщо", "вже", "лише", "через", "між", "також", "щоб", "більше"
+      ],
+      "summary_labels": [
+        "ключові висновки",
+        "головне",
+        "коротко",
+        "стисло",
+        "підсумок",
+        "TL;?DR"
+      ],
+      "about_patterns": [
+        "/about(?:[/?#]|$)",
+        "/pro-nas(?:[/?#]|$)",
+        "\\bпро нас\\b",
+        "\\bпро автора\\b"
+      ],
+      "contact_patterns": [
+        "/contacts?(?:[/?#]|$)",
+        "/kontakty(?:[/?#]|$)",
+        "\\bконтакти\\b",
+        "\\bзв'язатися з нами\\b"
+      ],
+      "first_person_patterns": [
+        "\\b(?:ми|наша команда)\\s+(?:протестували|виміряли|проаналізували|перевірили|порівняли|виявили)\\b",
+        "\\bз нашого досвіду\\b",
+        "\\bна основі наших (?:даних|тестів|вимірювань)\\b"
+      ],
+      "methodology_patterns": [
+        "\\b(?:методологія|методика|вибірка|розмір вибірки|умови тесту|протокол)\\b",
+        "\\b(?:ми|наша команда)\\s+(?:протестували|виміряли|проаналізували|перевірили)\\b[^.\\n]{0,180}(?:\\d|https?://|\\[[^\\]\\n]{1,300}\\]\\(https?://)"
+      ],
+      "example_patterns": [
+        "\\bнаприклад\\b",
+        "\\bзокрема\\b",
+        "\\bдо прикладу\\b",
+        "\\bтакі як\\b"
+      ],
+      "entity_definition_verbs": [
+        "це",
+        "означає",
+        "є",
+        "являє собою"
+      ],
+      "transition_words": [
+        "проте", "тому", "крім того", "більше того", "водночас",
+        "отже", "наприклад", "зокрема", "з іншого боку",
+        "іншими словами", "в результаті", "у підсумку", "таким чином"
+      ],
+      "topic_stopwords": [
+        "що", "як", "для", "або", "при", "це", "всі", "так", "його",
+        "якщо", "вже", "лише", "через", "між", "також", "щоб", "більше",
+        "коли", "після", "перед", "цього", "цієї", "цих"
+      ],
+      "readability": {
+        "model": "flesch_uk",
+        "label": "Flesch-UK Reading Ease",
+        "compat_key": "flesch_uk_reading_ease",
+        "syllable_mode": "cyrillic_vowels",
+        "vowels": "аеєиіїоуюя",
+        "a": 206.835,
+        "b": 1.3,
+        "c": 60.1,
+        "wpm": 200,
+        "good_min": 45,
+        "good_max": 70,
+        "ok_min": 30,
+        "ok_max": 80,
+        "pass_min": 15,
+        "pass_max": 90
+      }
+    }
+  }
+}

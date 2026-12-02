@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from evidence_fixtures import FIXTURE_FULL_HASH, captured_evidence_root, reviewed_source, set_review_decision
-from source_evidence import can_support, ledger_errors, source_errors
+from source_evidence import _default_as_of, can_support, ledger_errors, source_errors
 from verify_source_ledger import offline_check
 
 MODULES = ["synthesize_blog_plan", "synthesize_topic_cluster", "synthesize_geo_citation_readiness"]
@@ -47,7 +47,7 @@ def test_all_adapters_reject_unavailable_citation(module_name, defect, tmp_path)
     if defect in {"retired", "unverified"}:
         source["status"] = defect
     elif defect == "expired":
-        source["refresh_due"] = (date.today() - timedelta(days=1)).isoformat()
+        source["refresh_due"] = (_default_as_of() - timedelta(days=1)).isoformat()
     elif defect == "decision":
         source["verification"]["decision"] = "unverified"
     elif defect == "hash":
@@ -220,7 +220,7 @@ def setup_live_review(tmp_path, monkeypatch, sources, decisions, evidence=None, 
     ledger = tmp_path / "ledger.json"
     review = tmp_path / "review.json"
     ledger.write_text(json.dumps({"sources": sources, "last_verified": "2000-01-01"}))
-    review.write_text(json.dumps({"reviewed_on": date.today().isoformat(), **decisions, "evidence": evidence or {}, "dispositions": dispositions or {}}))
+    review.write_text(json.dumps({"reviewed_on": _default_as_of().isoformat(), **decisions, "evidence": evidence or {}, "dispositions": dispositions or {}}))
     monkeypatch.setattr(verifier, "REPO", tmp_path)
     monkeypatch.setattr(verifier, "LEDGER_PATH", ledger)
     return verifier, ledger, ["--review-file", "review.json", "--apply"]
@@ -282,7 +282,7 @@ def test_partial_success_updates_only_reviewed_record(tmp_path, monkeypatch):
     monkeypatch.setattr(verifier, "fetch_source", lambda url: {"text": "reviewed scoped source claim.", "normalized_content_sha256": FIXTURE_FULL_HASH, "http_status": 200, "final_url": url, "content_type": "text/plain", "reviewable_text_bytes": 27})
     assert verifier.main(args) == 1
     ledger = json.loads(path.read_text())
-    assert ledger["sources"][0]["verification"]["reviewed_on"] == date.today().isoformat()
+    assert ledger["sources"][0]["verification"]["reviewed_on"] == _default_as_of().isoformat()
     assert ledger["sources"][1] == second
     assert ledger["last_verified"] == "2000-01-01"
 

@@ -102,7 +102,7 @@ The difference: the good version names a number, names a source, says what the s
 
 ## How this contract is applied
 
-`blog-researcher`, `blog-discourse`, `blog-brief`, `blog-strategy`: load this reference at the start of synthesis. Run the six self-checks before returning output.
+`blog-discourse`, `blog-brief`, `blog-strategy`: load this reference at the start of synthesis. Run the six self-checks before returning output. When dispatching `blog-researcher` (network-only, no local file tools), the orchestrator inlines the six LAWs in the task brief.
 
 `blog-write`, `blog-rewrite`: when these skills are weaving research-synthesis content into a blog post, the synthesis sections of the post are subject to this contract. Body sections of the post that are explanatory rather than synthesis-based have more latitude (they can use H2 headings, for example, which the upstream last30days LAW 4 forbids in its specific output shape).
 

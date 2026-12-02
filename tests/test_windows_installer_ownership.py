@@ -40,7 +40,7 @@ def test_wrappers_preserve_public_entrypoints_version_and_profile_defaults() -> 
     uninstall = _read(UNINSTALL)
     assert install.startswith("#!/usr/bin/env pwsh")
     assert uninstall.startswith("#!/usr/bin/env pwsh")
-    assert '$ClaudeBlogVersion = "2.3.2"' in install
+    assert '$ClaudeBlogVersion = "2.4.0"' in install
     assert "https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.ps1" in install
     assert 'Join-Path $env:USERPROFILE ".claude"' in install
     assert 'Join-Path $env:USERPROFILE ".claude"' in uninstall
@@ -339,8 +339,9 @@ def test_force_adopt_is_declared_validated_and_forwarded() -> None:
         assert "[switch]$ForceAdopt" in source
         assert "ValueFromRemainingArguments" in source
         assert '"--force-adopt" { $script:ForceAdoptRequested = $true }' in source
-        assert "unknown option: $Argument (supported: -ForceAdopt, --force-adopt, --help)" in source
         assert "exit 2" in source
+    assert "unknown option: $Argument (supported: -ForceAdopt, --force-adopt, -WithPresentation, --with-presentation, --help)" in install
+    assert "unknown option: $Argument (supported: -ForceAdopt, --force-adopt, --help)" in uninstall
     assert "$script:ForceAdoptRequested" in _function(install, "Main")
     assert "$ForceAdoptRequested" not in install.split("function Main")[0].replace("$script:ForceAdoptRequested", "")
     handoff = install[install.index("$childArguments"):install.index("$child.ExitCode")]
@@ -399,7 +400,7 @@ def test_install_ps1_validates_git_inputs_and_guards_arguments() -> None:
     validator = _function(install, "Assert-ClaudeBlogGitInputs")
     assert main.index("Assert-ClaudeBlogGitInputs") < main.index("Invoke-ClaudeBlogGit $GitCommand")
     assert "^[A-Za-z0-9][A-Za-z0-9._/+@-]*$" in validator
-    assert "'^-'" in validator and "ext|fd" in validator
+    assert "'^-'" in validator and "::" in validator and "https://" in validator
     git_calls = re.findall(r'Invoke-ClaudeBlogGit \$GitCommand @\(([^)]*)\)', main)
     clone_calls = [call for call in git_calls if '"clone"' in call]
     assert len(clone_calls) == 2

@@ -57,14 +57,14 @@ OAUTH_CONNECTION_TIMEOUT = 10.0
 
 _SECRET_NAMES = (
     r"api[_-]?key|key|access_token|refresh_token|id_token|client_secret|"
-    r"private_key|token"
+    r"private_key|developer[_-]?token|token"
 )
 
 # Order matters: header and JSON shapes run before the generic name=value shape.
 _REDACTIONS = (
-    # x-goog-api-key / authorization style headers, plain or inside a repr
+    # x-goog-api-key / authorization / developer-token style headers, plain or inside a repr
     (re.compile(
-        r"(?i)((?:x-goog-api-key|x-api-key|authorization|proxy-authorization)"
+        r"(?i)((?:x-goog-api-key|x-api-key|developer-token|authorization|proxy-authorization)"
         r"[\"']?\s*[:=]\s*[\"']?)(?:bearer\s+|basic\s+)?[^\s,;\"'<>}]+"
     ), r"\1[redacted]"),
     # JSON or python-repr pairs such as "key": "AIza...", possibly backslash-escaped
@@ -82,7 +82,25 @@ _REDACTIONS = (
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"), "Bearer [redacted]"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{35}"), "[redacted]"),
     (re.compile(r"\bya29\.[0-9A-Za-z_-]+"), "[redacted]"),
+    (re.compile(r"\b1//[0-9A-Za-z_-]{10,}"), "[redacted]"),
 )
+
+ALLOWED_OAUTH_AUTH_URIS = frozenset({
+    "https://accounts.google.com/o/oauth2/auth",
+    "https://accounts.google.com/o/oauth2/v2/auth",
+})
+ALLOWED_OAUTH_TOKEN_URIS = frozenset({
+    "https://oauth2.googleapis.com/token",
+    "https://accounts.google.com/o/oauth2/token",
+})
+
+
+def _validate_google_oauth_uri(uri: str, allowed: frozenset[str], label: str) -> str:
+    """Validate that an OAuth endpoint URI matches an allowlisted Google HTTPS URL."""
+    cleaned = str(uri or "").strip()
+    if cleaned not in allowed:
+        raise ValueError(f"Refusing untrusted OAuth {label}: {cleaned!r}")
+    return cleaned
 
 
 def redact_secrets(text, secrets=()) -> str:
@@ -258,9 +276,24 @@ def request_with_retries(method: str, url: str, max_attempts: int = 5, **kwargs)
         raise RuntimeError(f"requests library required. {setup_hint()}")
 
     retry_statuses = {429, 500, 502, 503, 504}
+    idempotent = method.upper() in {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}
     last_response = None
     for attempt in range(max_attempts):
-        response = requests.request(method, url, **kwargs)
+        try:
+            response = requests.request(method, url, **kwargs)
+        except (requests.exceptions.SSLError, requests.exceptions.ProxyError):
+            raise
+        except requests.exceptions.ConnectTimeout:
+            if attempt == max_attempts - 1:
+                raise
+            time.sleep(_retry_delay({}, attempt))
+            continue
+        except (requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
+            # Avoid duplicating non-idempotent/billed POST requests after the server may have accepted them.
+            if not idempotent or attempt == max_attempts - 1:
+                raise
+            time.sleep(_retry_delay({}, attempt))
+            continue
         last_response = response
         if response.status_code not in retry_statuses:
             return response
@@ -350,14 +383,21 @@ def load_config() -> dict:
 
 
 def _save_config_value(key: str, value: str) -> None:
-    """Persist one config value without weakening file permissions."""
+    """Persist one config value without weakening file permissions or wiping corrupt config."""
     config = {}
     if os.path.exists(CONFIG_PATH):
         try:
-            with open(CONFIG_PATH, "r") as f:
-                config = json.load(f)
-        except (json.JSONDecodeError, IOError):
-            config = {}
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+        except (json.JSONDecodeError, OSError) as exc:
+            raise RuntimeError(
+                f"Refusing to overwrite unreadable/corrupt config at {CONFIG_PATH}: {exc}"
+            ) from exc
+        if not isinstance(loaded, dict):
+            raise RuntimeError(
+                f"Refusing to overwrite non-object config at {CONFIG_PATH}"
+            )
+        config = loaded
     config[key] = value
     _write_secret_atomic(CONFIG_PATH, json.dumps(config, indent=2))
 
@@ -445,7 +485,12 @@ def _refresh_oauth_token(client: dict, token_data: dict) -> Optional[dict]:
     }).encode()
 
     try:
-        req = urllib.request.Request(client.get("token_uri", "https://oauth2.googleapis.com/token"), data=params)
+        token_uri = _validate_google_oauth_uri(
+            client.get("token_uri", "https://oauth2.googleapis.com/token"),
+            ALLOWED_OAUTH_TOKEN_URIS,
+            "token_uri",
+        )
+        req = urllib.request.Request(token_uri, data=params)
         with urllib.request.urlopen(req, timeout=30) as resp:
             new_data = json.loads(resp.read())
         token_data["access_token"] = new_data["access_token"]
@@ -458,7 +503,8 @@ def _refresh_oauth_token(client: dict, token_data: dict) -> Optional[dict]:
         _save_oauth_token(token_data)
         return token_data
     except Exception as e:
-        print(f"Error refreshing OAuth token: {safe_exception_text(e)}", file=sys.stderr)
+        secret_vals = [v for v in (client.get("client_secret"), token_data.get("refresh_token")) if v]
+        print(f"Error refreshing OAuth token: {safe_exception_text(e, *secret_vals)}", file=sys.stderr)
         return None
 
 
@@ -537,6 +583,7 @@ def _listen_for_oauth_code(
     host: str = "127.0.0.1",
     port: int = 8085,
     webbrowser_open=None,
+    on_bound=None,
 ) -> Optional[str]:
     """Serve the loopback redirect until a request carries a valid code or time runs out.
 
@@ -574,6 +621,8 @@ def _listen_for_oauth_code(
 
     server = http.server.HTTPServer((host, port), Handler)
     try:
+        if on_bound:
+            on_bound(server.server_address[1])
         if webbrowser_open:
             webbrowser_open()
         deadline = time.monotonic() + timeout
@@ -605,6 +654,8 @@ def run_oauth_flow(creds_path: str, services: list = None):
         services: Optional list of scope service keys (see SCOPES). Defaults to
             the read-only set built by `_scopes_for(None)`.
     """
+    import base64
+    import hashlib
     import urllib.parse
 
     client = _load_oauth_client(creds_path)
@@ -612,65 +663,103 @@ def run_oauth_flow(creds_path: str, services: list = None):
         print("Error: Could not load OAuth client credentials.", file=sys.stderr)
         sys.exit(1)
 
+    auth_uri = _validate_google_oauth_uri(
+        client.get("auth_uri", "https://accounts.google.com/o/oauth2/auth"),
+        ALLOWED_OAUTH_AUTH_URIS,
+        "auth_uri",
+    )
     state_token = secrets.token_urlsafe(32)
+    code_verifier = secrets.token_urlsafe(64)
+    code_challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode("ascii")).digest())
+        .rstrip(b"=")
+        .decode("ascii")
+    )
     scopes_str = _scopes_for(services)
 
-    auth_params = {
-        "client_id": client["client_id"],
-        "redirect_uri": OAUTH_REDIRECT_URI,
-        "response_type": "code",
-        "scope": scopes_str,
-        "access_type": "offline",
-        "prompt": "consent",
-        "state": state_token,
-        "include_granted_scopes": "true",
-    }
-    auth_url = (
-        f"{client.get('auth_uri', 'https://accounts.google.com/o/oauth2/auth')}"
-        f"?{urllib.parse.urlencode(auth_params)}"
-    )
+    # Bind an ephemeral loopback port atomically inside _listen_for_oauth_code
+    # per RFC 8252 Section 7.3 (use a Desktop app OAuth client so Google accepts
+    # any loopback port without pre-registration).
+    bound_state = {"redirect_uri": "http://127.0.0.1:0"}
 
-    print(f"\nOpen this URL in your browser:\n\n{auth_url}\n")
-    print("Waiting up to 5 minutes for authentication...")
+    def _on_bound(bound_port: int) -> None:
+        redirect_uri = f"http://127.0.0.1:{bound_port}"
+        bound_state["redirect_uri"] = redirect_uri
+        auth_params = {
+            "client_id": client["client_id"],
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": scopes_str,
+            "access_type": "offline",
+            "prompt": "consent",
+            "state": state_token,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        }
+        auth_url = f"{auth_uri}?{urllib.parse.urlencode(auth_params)}"
+        print(f"\nOpen this URL in your browser:\n\n{auth_url}\n")
+        print("Waiting up to 5 minutes for authentication...")
+        _open_browser(auth_url)
 
     try:
-        auth_code = _listen_for_oauth_code(state_token, webbrowser_open=lambda: _open_browser(auth_url))
+        auth_code = _listen_for_oauth_code(
+            state_token,
+            host="127.0.0.1",
+            port=0,
+            on_bound=_on_bound,
+        )
     except OSError as exc:
         print(
-            f"\nError: could not listen on {OAUTH_REDIRECT_URI} ({exc}). "
-            "Another process is probably using port 8085; stop it and retry.",
+            f"\nError: could not listen on {bound_state['redirect_uri']} ({exc}). "
+            "Retry authentication.",
             file=sys.stderr,
         )
         sys.exit(1)
 
     if not auth_code:
         print("\nAuthentication failed or timed out.", file=sys.stderr)
-        print("If the browser showed '127.0.0.1 refused to connect', copy the full URL")
-        print("from the browser address bar and run:")
-        print(f"  python3 scripts/google_auth.py --exchange --creds {creds_path} --code 'THE_CODE'")
+        print("Re-run OAuth authentication once the browser can reach 127.0.0.1.")
         sys.exit(1)
 
-    # Exchange code for tokens
-    _exchange_code(client, auth_code, creds_path=creds_path)
+    # Exchange code for tokens (including PKCE code_verifier)
+    _exchange_code(
+        client,
+        auth_code,
+        creds_path=creds_path,
+        redirect_uri=bound_state["redirect_uri"],
+        code_verifier=code_verifier,
+    )
 
 
-def _exchange_code(client: dict, code: str, creds_path: str | None = None):
+def _exchange_code(
+    client: dict,
+    code: str,
+    creds_path: str | None = None,
+    redirect_uri: str = OAUTH_REDIRECT_URI,
+    code_verifier: str | None = None,
+):
     """Exchange an authorization code for tokens."""
     import urllib.parse
     import urllib.request
 
-    params = urllib.parse.urlencode({
+    payload = {
         "code": code,
         "client_id": client["client_id"],
         "client_secret": client["client_secret"],
-        "redirect_uri": OAUTH_REDIRECT_URI,
+        "redirect_uri": redirect_uri,
         "grant_type": "authorization_code",
-    }).encode()
+    }
+    if code_verifier:
+        payload["code_verifier"] = code_verifier
+    params = urllib.parse.urlencode(payload).encode()
 
     try:
-        req = urllib.request.Request(
-            client.get("token_uri", "https://oauth2.googleapis.com/token"), data=params
+        token_uri = _validate_google_oauth_uri(
+            client.get("token_uri", "https://oauth2.googleapis.com/token"),
+            ALLOWED_OAUTH_TOKEN_URIS,
+            "token_uri",
         )
+        req = urllib.request.Request(token_uri, data=params)
         with urllib.request.urlopen(req, timeout=30) as resp:
             token_data = json.loads(resp.read())
         token_data["expires_at"] = time.time() + token_data.get("expires_in", 3600)
@@ -688,7 +777,8 @@ def _exchange_code(client: dict, code: str, creds_path: str | None = None):
             _save_config_value("oauth_client_path", os.path.abspath(os.path.expanduser(creds_path)))
         print(f"\nToken saved to: {TOKEN_PATH}")
     except Exception as e:
-        print(f"Error exchanging authorization code: {safe_exception_text(e)}", file=sys.stderr)
+        secret_vals = [v for v in (client.get("client_secret"), code, code_verifier) if v]
+        print(f"Error exchanging authorization code: {safe_exception_text(e, *secret_vals)}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -978,7 +1068,7 @@ Google SEO API Setup Instructions
 
 5. GRANT ACCESS
    - Search Console: Settings > Users and permissions > Add user
-     Paste the service account client_email, set as Owner (for Indexing API) or Full (read-only)
+     Paste the service account client_email, start with Restricted (use Full only if URL Inspection returns 403; never Owner for ordinary blogs)
    - GA4: Admin > Property Access Management > Add
      Paste email, set Viewer role
 
@@ -1080,13 +1170,12 @@ def main():
         try:
             run_oauth_flow(args.creds, services=services)
         except ValueError as e:
-            # _scopes_for raises ValueError for unknown service keys.
-            # Surface a clean error instead of a stack trace.
             print(f"Error: {e}", file=sys.stderr)
-            print(
-                f"Valid scope keys: {', '.join(sorted(SCOPES.keys()))}",
-                file=sys.stderr,
-            )
+            if "scope" in str(e).lower():
+                print(
+                    f"Valid scope keys: {', '.join(sorted(SCOPES.keys()))}",
+                    file=sys.stderr,
+                )
             sys.exit(2)
         return
 

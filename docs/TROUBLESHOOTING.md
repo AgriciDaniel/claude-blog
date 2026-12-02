@@ -50,14 +50,14 @@ optional Python extras are missing.
 **Fix**: create the virtual environment shown above. Do not use `sudo` or
 `--break-system-packages`. Set `CLAUDE_BLOG_SKIP_PIP=1` to silence the step.
 
-### Installer says "python3 3.x found; python3 3.11+ is required"
+### Installer says "python3 3.x found; python3 3.11.5+ is required"
 
 **Cause**: macOS ships `/usr/bin/python3` at 3.9 or older, and some Linux
-releases ship 3.10 or older.
+releases ship 3.10 or 3.11.2.
 
 **Fix**: install a current Python (`brew install python@3.12`, the python.org
 installer, `uv python install 3.12`, or your distribution's `python3.12`
-package), open a new terminal, confirm `python3 --version` reports 3.11 or
+package), open a new terminal, confirm `python3 --version` reports 3.11.5 or
 newer, then run the installer again.
 
 ### Installer says "managed installation file was modified"
@@ -463,6 +463,20 @@ Hugo site uses YAML (`---` delimiters), add to `hugo.toml`:
   `/blog write` with the brief (skips research phase)
 - For analysis, use `analyze_blog.py` directly for faster automated metrics
 
+### Delivery gate document audit hangs on a large draft
+
+**Symptom**: `blog_preflight.py` spends minutes in the document audit on a
+draft with many unclosed tags (for example thousands of `<img ` fragments).
+
+**Cause**: the standard library `html.parser` in Python 3.11.13 and older,
+3.12.11 and older, and 3.13.5 and older takes quadratic time on long runs of
+unclosed tags. Newer patch releases fixed it.
+
+**Fix**: upgrade to Python 3.11.14+, 3.12.12+, 3.13.6+, or any 3.14 release
+(`python3 -VV` shows the exact version). On Windows, python.org publishes no
+installers past 3.11.9 and 3.12.10, so install 3.13.6+ or 3.14 there. The
+plugin still accepts `>=3.11.5`, so the installer does not force this upgrade.
+
 ### analyze_blog.py batch mode slow on large directories
 
 **Symptom**: `--batch` mode takes a long time on directories with many files.
@@ -476,13 +490,45 @@ python3 analyze_blog.py posts/drafts/ --batch  # Only drafts
 
 ---
 
+## Delivery Gate 3 (Patchright / Chromium) Errors
+
+**Symptom**: `blog_preflight.py --strict` blocks on Gate 3 with
+`neither patchright nor playwright is installed`.
+
+**Fix**: Install the presentation extra and Chromium browser:
+```bash
+pip install -e ".[presentation]"          # or: pip install markdown Pillow patchright weasyprint
+python3 -m patchright install chromium
+```
+(`blog-notebooklm` uses `patchright install chrome` separately; Gate 3 requires
+`chromium`.)
+
+---
+
+## Blog Studio Discontinued
+
+**Symptom**: `/plugin update blog-studio@agricidaniel-blog` fails (for example
+with `Permission denied (publickey)` on older marketplace checkouts).
+
+**Fix**: `blog-studio` was discontinued and removed from
+`.claude-plugin/marketplace.json` in v2.4.0 so `claude-blog` ships cleanly as a
+single plugin compatible with Claude Desktop. Uninstall the old companion
+plugin if it is still enabled:
+
+```bash
+/plugin uninstall blog-studio@agricidaniel-blog
+```
+
+---
+
 ## Getting Help
 
 If your issue is not listed here:
 
-1. **Check the version**: Ensure you have the latest `claude-blog` installed:
+1. **Check the version**: Ensure you have the latest tagged release installed
+   (avoid tracking unpinned `main` for production usage, per `.github/SECURITY.md`):
    ```bash
-   cd claude-blog && git pull && ./install.sh
+   cd claude-blog && git fetch --tags && git checkout <commit-sha-or-release-tag> && ./install.sh
    ```
 
 2. **Verify file integrity**: Compare installed files with the repository:

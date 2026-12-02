@@ -10,10 +10,10 @@ description: >
 user-invocable: true
 argument-hint: "[find|optimize|win|prompts|sync] [topic-or-url]"
 license: MIT
-compatibility: Requires Claude Code and Python 3.11+ for the sync script
+compatibility: Requires Claude Code and Python 3.11.5+ for the sync script
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
   category: blog
 ---
 

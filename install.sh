@@ -5,7 +5,7 @@ set -euo pipefail
 # Installs the blog skill ecosystem to ~/.claude/skills/ and ~/.claude/agents/
 #
 # Verified local install:
-#   bash install.sh [--force-adopt]
+#   bash install.sh [--force-adopt] [--with-presentation]
 # Download and verify this file with the README checksum instructions first.
 # Set CLAUDE_BLOG_REF to a full commit SHA (preferred) or a release tag: the
 # cloned revision supplies the installer that does the work, so the digest of
@@ -14,12 +14,16 @@ set -euo pipefail
 #   --force-adopt           Replace installed files that were edited after
 #                           install. Each one is first copied to
 #                           ~/.claude/claude-blog-backups/<timestamp>/.
+#   --with-presentation     Opt-in: also install presentation extras (Patchright,
+#                           WeasyPrint, Pillow, Markdown, google-genai; resolved
+#                           from PyPI without hash pinning) and run
+#                           `python3 -m patchright install chromium` for Gate 3.
 #   CLAUDE_BLOG_SKIP_PIP=1  Skip the optional Python dependency step.
 # Source: https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.sh
 
 TEMP_DIR=""
 INSTALL_STATS_FILE=""
-readonly CLAUDE_BLOG_VERSION="2.3.2"
+readonly CLAUDE_BLOG_VERSION="2.4.0"
 
 count_files() {
     local path="$1"
@@ -56,11 +60,11 @@ print_commands() {
 
 print_python_help() {
     cat <<'HELP'
-  How to get Python 3.11 or newer:
+  How to get Python 3.11.5 or newer:
     macOS: the stock /usr/bin/python3 from Apple's command line tools is too old (3.9 or older).
            Install a current Python, for example:  brew install python@3.12
            (or use the python.org installer, or: uv python install 3.12),
-           then open a NEW terminal and check that `python3 --version` shows 3.11+.
+           then open a NEW terminal and check that `python3 --version` shows 3.11.5+.
     Linux: install it with your package manager, for example
            sudo apt install python3.12   or   sudo dnf install python3.12
     If a newer interpreter is already installed under another name (python3.12),
@@ -122,7 +126,13 @@ install_python_dependencies() {
         return 0
     fi
     echo "→ Installing Python dependencies..."
-    local pip_args=(--quiet -r "${requirements}")
+    local pip_args=(--quiet)
+    local lock_file="${requirements%.txt}.lock"
+    if [ -f "${lock_file}" ]; then
+        pip_args+=(--require-hashes -r "${lock_file}")
+    else
+        pip_args+=(-r "${requirements}")
+    fi
     local in_venv=0
     if python3 -c 'import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)' >/dev/null 2>&1; then
         in_venv=1
@@ -150,9 +160,32 @@ install_python_dependencies() {
 print_venv_help() {
     echo "  Install the extras in a virtual environment instead (never with sudo):"
     echo "    python3 -m venv ~/.claude-blog-venv"
-    echo "    ~/.claude-blog-venv/bin/python -m pip install -r requirements.txt"
+    echo "    ~/.claude-blog-venv/bin/python -m pip install --require-hashes -r requirements.lock"
     echo "  Run the helper scripts with ~/.claude-blog-venv/bin/python, or activate it first."
     echo "  To skip this step on later runs: CLAUDE_BLOG_SKIP_PIP=1 ./install.sh"
+}
+
+install_presentation_extras() {
+    local source_dir="$1"
+    if [ "${CLAUDE_BLOG_SKIP_PIP:-}" = "1" ]; then
+        echo "→ Skipping presentation extras (CLAUDE_BLOG_SKIP_PIP=1)."
+        return 0
+    fi
+    if ! python3 -m pip --version &>/dev/null; then
+        echo "→ Skipping presentation extras: pip is not available for $(command -v python3)."
+        return 0
+    fi
+    echo "→ Installing opt-in presentation extras and Chromium browser..."
+    echo "  Note: presentation extras are resolved from PyPI without hash pinning (unlike the default hash-locked install)."
+    local pip_args=(--quiet "${source_dir}[presentation]")
+    if ! python3 -c 'import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)' >/dev/null 2>&1; then
+        pip_args=(--user "${pip_args[@]}")
+    fi
+    if python3 -m pip install "${pip_args[@]}"; then
+        python3 -m patchright install chromium || echo "  WARNING: patchright chromium download failed; run 'python3 -m patchright install chromium' manually."
+    else
+        echo "  WARNING: presentation extras install failed; run 'pip install \".[presentation]\" && python3 -m patchright install chromium' in a venv."
+    fi
 }
 
 main() {
@@ -161,6 +194,7 @@ main() {
     local MANIFEST="${CLAUDE_DIR}/claude-blog-manifest.txt"
     local SCRIPT_DIR
     local FORCE_ADOPT=0
+    local WITH_PRESENTATION=0
 
     echo ""
     echo "  ╔══════════════════════════════════════╗"
@@ -188,8 +222,10 @@ main() {
             echo "ERROR: CLAUDE_BLOG_REF must be a commit SHA, tag or branch name (got '${ref}')." >&2
             return 1
         fi
-        if [[ "${url}" == -* || "${url}" == ext::* || "${url}" == fd::* ]] || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]'; then
-            echo "ERROR: CLAUDE_BLOG_URL must be a normal git URL (got an unsafe value)." >&2
+        if [[ "${url}" == -* || "${url}" == *::* || "${url}" == *$'\n'* || "${url}" == *$'\r'* ]] \
+            || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]' \
+            || ! printf '%s' "${url}" | LC_ALL=C grep -Eiq '^(https://[^[:space:]]+|/[^/].*|\.\.?/.+)$'; then
+            echo "ERROR: CLAUDE_BLOG_URL must be an https:// URL or local repository path (got an unsafe value)." >&2
             return 1
         fi
         echo "→ Cloning claude-blog from ${repo} (${ref})..."
@@ -231,27 +267,28 @@ main() {
     for arg in "$@"; do
         case "${arg}" in
             --force-adopt) FORCE_ADOPT=1 ;;
+            --with-presentation) WITH_PRESENTATION=1 ;;
             -h|--help)
                 sed -n '/^# Verified local install:/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
                 return 0
                 ;;
             *)
-                echo "ERROR: unknown option: ${arg} (supported: --force-adopt, --help)" >&2
+                echo "ERROR: unknown option: ${arg} (supported: --force-adopt, --with-presentation, --help)" >&2
                 return 2
                 ;;
         esac
     done
 
     if ! command -v python3 &>/dev/null; then
-        echo "ERROR: python3 3.11+ is required for ownership-safe installation, and python3 was not found on PATH." >&2
+        echo "ERROR: python3 3.11.5+ is required for ownership-safe installation, and python3 was not found on PATH." >&2
         print_python_help >&2
         return 1
     fi
-    if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+    if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11, 5) else 1)' >/dev/null 2>&1; then
         local python3_version python3_path
         python3_version="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || echo unknown)"
         python3_path="$(command -v python3)"
-        echo "ERROR: python3 ${python3_version} (${python3_path}) found; python3 3.11+ is required for ownership-safe installation." >&2
+        echo "ERROR: python3 ${python3_version} (${python3_path}) found; python3 3.11.5+ is required for ownership-safe installation." >&2
         print_python_help >&2
         return 1
     fi
@@ -275,6 +312,9 @@ PY
     )
 
     install_python_dependencies "${SCRIPT_DIR}/requirements.txt"
+    if [ "${WITH_PRESENTATION}" = "1" ]; then
+        install_presentation_extras "${SCRIPT_DIR}"
+    fi
 
     echo ""
     echo "  ╔══════════════════════════════════════╗"
@@ -294,7 +334,7 @@ PY
     echo "  Optional: AI Features (same API key for both)"
     echo "    /blog image setup             Configure Gemini image generation"
     echo "    /blog audio setup             Configure Gemini TTS audio narration"
-    echo "    Requires: Google AI API key (free at https://aistudio.google.com/apikey)"
+    echo "    Requires: Google AI API key (create at https://aistudio.google.com/apikey; billed per image/TTS call)"
     echo ""
     echo "  Restart Claude Code to activate the new skill."
 }

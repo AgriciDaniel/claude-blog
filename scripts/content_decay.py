@@ -114,7 +114,7 @@ def normalize_page(page: str) -> str:
 
 def _read_safely(path: Path, max_bytes: int) -> str:
     """Read a regular non-symlink file with pre and post size caps."""
-    flags = os.O_RDONLY
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     elif path.is_symlink():
@@ -131,7 +131,15 @@ def _read_safely(path: Path, max_bytes: int) -> str:
             raise ContentDecayError(f"{path} is not a regular file.")
         if st.st_size > max_bytes:
             raise ContentDecayError(f"{path} exceeds size cap ({st.st_size} > {max_bytes}).")
-        data = os.read(fd, max_bytes + 1)
+        chunks: list[bytes] = []
+        total = 0
+        while total <= max_bytes:
+            chunk = os.read(fd, min(65536, max_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        data = b"".join(chunks)
     finally:
         os.close(fd)
     if len(data) > max_bytes:
@@ -440,7 +448,7 @@ def write_output(text: str, output_path: str | None) -> None:
     """Write text to a path or stdout."""
     if output_path:
         out = Path(output_path)
-        if out.exists() and out.is_symlink():
+        if out.is_symlink():
             raise ContentDecayError(f"Output path is a symlink: {out}")
         if not out.parent.exists():
             raise ContentDecayError(f"Output directory does not exist: {out.parent}")

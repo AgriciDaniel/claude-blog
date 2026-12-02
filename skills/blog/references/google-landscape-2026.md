@@ -1,6 +1,6 @@
 # Google Search Landscape 2026
 
-Verified against Google-owned sources on 2026-10-11. The machine-readable
+Verified against Google-owned sources on 2026-12-02. The machine-readable
 source of truth is `data/google-updates.json`. This reference contains only
 Google-confirmed events, documented product behavior, and explicit operational
 inferences. It intentionally excludes unsourced market-share, CTR, recovery,
@@ -21,23 +21,27 @@ Use these labels when applying this reference:
 Product announcements are product context, not ranking factors. Update dates do
 not prove why a site gained or lost visibility.
 
-## September 2026 Baseline
+## November 2026 Baseline
 
-The latest confirmed ranking event is the September 2026 spam update. Google
-says it began on September 24, applies globally to all languages, and may take
-up to two weeks to complete. Its status dashboard marked the rollout complete
-as of October 8, 2026. Google did not publish a target profile.
+The latest completed ranking event is the November 2026 core update, which
+rolled out from November 10 to November 24, 2026. On November 24, 2026 Google
+also preannounced a December 2026 core update scheduled for release in December
+2026 (focused on understanding relevant content, including longer, more complex
+questions, and improving personalized results when personalization is on).
 
 Sources:
+https://status.search.google.com/incidents/WLxcJyC6jMWMfryxsKMc
+https://status.search.google.com/incidents/AXrqxXXdtSjj3672ux7X
 https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history
 https://status.search.google.com/incidents.json
 
 Treat any property-level impact as pending observation. Google's core-update
 analysis guidance says to wait a full week after rollout before comparison.
-October 15 is therefore the first complete post-update comparison date for the
-September update. The August 2026 spam update (August 18 to August 21) is the
-previous event; its comparison window has already closed, so do not mix the two
-windows when analyzing a change that falls between them.
+December 1, 2026 is therefore the earliest complete post-update comparison date
+for the November 2026 core update, and analysts should watch for overlap once
+the preannounced December 2026 core update begins. The September 2026 spam
+update (September 24 to October 8) is a closed prior window; do not mix it with
+the November core update.
 
 Source:
 https://developers.google.com/search/docs/appearance/core-updates
@@ -52,7 +56,9 @@ https://developers.google.com/search/docs/appearance/core-updates
 | May 2026 core update | May 21 to June 2 | Keep event timing separate from causation |
 | June 2026 spam update | June 24 to June 26 | Do not infer a policy category from the rollout alone |
 | August 2026 spam update | August 18 to August 21 | Compare against the closed window; do not merge it with the September event |
-| September 2026 spam update | September 24 to October 8 | Keep impact pending until at least October 15 |
+| September 2026 spam update | September 24 to October 8 | Closed window (earliest clean comparison was October 15); keep separate from November |
+| November 2026 core update | November 10 to November 24 | Keep impact pending until at least December 1; watch for overlap with December rollout |
+| December 2026 core update | Preannounced November 24 (scheduled Dec 2026) | Pending start; track on the Search Status Dashboard |
 
 Source history:
 https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history
@@ -69,20 +75,60 @@ Use Google's documented procedure:
 6. Avoid quick fixes and mass deletion.
 7. Check technical, policy, and editorial evidence before naming a cause.
 
-Source:
-https://developers.google.com/search/docs/appearance/core-updates
+Sources:
+- https://developers.google.com/search/docs/appearance/core-updates
+- https://developers.google.com/search/docs/ranking (Ranking Hub, published 2026-11-24)
+
+## Content Update and Pruning Lifecycle
+
+Apply Google's documented lifecycle rules whenever updating, consolidating, or
+retiring blog content:
+
+- **Byline dates (`publication-dates`):** Display a clear, prominent user-visible
+  date ("Published" / "Last updated") matching ISO 8601 `datePublished` and
+  `dateModified` (with timezone when known). Keep `datePublished` static,
+  update `dateModified` only after substantive changes to facts, methods, or
+  recommendations, and remove competing secondary dates if Google picks the
+  wrong date.
+- **No fake freshness (`creating-helpful-content`):** Never bump dates, swap
+  years, or make cosmetic wording/link edits just to look fresh.
+- **Sitemap `<lastmod>` (`build-sitemap`):** Update `<lastmod>` only for
+  significant changes (main content, structured data, or links), never on build
+  timestamps or copyright-year bumps. Google ignores `<priority>` and
+  `<changefreq>`.
+- **Keep evergreen URLs stable (`url-structure`):** Do not rename slugs or put
+  years in evergreen URLs when refreshing a post. Use hyphens, readable words,
+  and consistent casing.
+- **Consolidate with permanent redirects (`301-redirects`):** When merging
+  overlapping posts, use server-side `301` or `308` redirects directly to the
+  canonical target without redirect chains.
+- **Deleting content is a last resort (`core-updates`):** Prune only when pages
+  genuinely cannot be salvaged. Return `404` or `410` for intentional permanent
+  removals, and do not abuse Search Console's Removals tool for routine 404
+  cleanup.
+
+Sources:
+- https://developers.google.com/search/docs/appearance/publication-dates
+- https://developers.google.com/search/docs/fundamentals/creating-helpful-content
+- https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
+- https://developers.google.com/search/docs/crawling-indexing/url-structure
+- https://developers.google.com/search/docs/crawling-indexing/301-redirects
+- https://developers.google.com/search/docs/appearance/core-updates
 
 ## Search Console Measurement Anomalies
 
-Google records two relevant August logging defects:
+Google records these relevant 2026 logging defects:
 
 - August 13: reduced reported Discover clicks and impressions, including
   reduced generative-AI Discover impressions where that report is available.
 - August 13 through August 17: reduced reported impressions in the
-  generative-AI Search performance report.
+  generative-AI Search performance report (restored per Google's August 21 note).
+- November 9 through November 11: reduced reported impressions in the
+  generative-AI Search performance report. Because this overlapped the
+  November 10 core update start, do not treat it as a real visibility drop.
 
-Google says these affected data logging only. They began before the August 18
-spam update, so those dates cannot support a spam-update diagnosis.
+Google says these affected data logging only and cannot support a ranking-update
+diagnosis.
 
 Source:
 https://support.google.com/webmasters/answer/6211453?hl=en
@@ -129,8 +175,28 @@ substantive edit, use only real author profiles, and disclose AI assistance
 where readers would expect to know.
 
 Related Search Central entries, verified from the updates log and the pages
-themselves on 2026-10-11:
+themselves through 2026-12-02:
 
+- 2026-11-24: `gen-ai-controls`
+  (https://developers.google.com/search/docs/fundamentals/gen-ai-controls)
+  distinguishes AI model training from RAG grounding and documents the Search
+  Console `Settings > Search generative AI` control (separate from classic
+  Search indexing and `Google-Extended`).
+- 2026-11-24: `gen-ai-attribution-factuality`
+  (https://developers.google.com/search/docs/fundamentals/gen-ai-attribution-factuality)
+  explains query fan-out, grounding/corroboration, and inline/card/carousel
+  links in AI Overviews and AI Mode.
+- 2026-11-23: back-button hijacking FAQ added to Spam Policies
+  (https://developers.google.com/search/docs/essentials/spam-policies#back-button-hijacking-faq).
+- 2026-10-30: shared AI training control via IETF AIPREF announced
+  (https://developers.google.com/search/blog/2026/10/ai-training-control); an
+  opt-out without an explicit `Google-Extended` rule maps to disallowing
+  `Google-Extended`.
+- 2026-10-26: user-generated spam prevention
+  (https://developers.google.com/search/docs/monitor-debug/prevent-abuse)
+  advises `noindex` on posts from new users without reputation and on
+  generated/shareable outputs not meant for Search, `rel="ugc"` or `nofollow`
+  on untrusted links, and watching Page Indexing for unexpected spikes.
 - 2026-10-01: the generative-AI content guide
   (https://developers.google.com/search/docs/fundamentals/using-gen-ai-content)
   says to fact-check AI output before publishing, to consider explaining how
@@ -228,16 +294,23 @@ https://developers.google.com/search/docs/appearance/google-discover
 - Googlebot processes the first 2MB of supported files and the first 64MB of
   PDFs, measured uncompressed. Keep critical metadata and primary content
   before the cutoff. This is not a ranking factor.
-- Back-button hijacking requires deceptive behavior. Normal History API use is
-  not a violation by syntax alone.
+- Back-button hijacking requires deceptive behavior (see Spam Policies FAQ,
+  updated 2026-11-23). Normal History API use is not a violation by syntax alone.
 - Content targeted by a Read more deep link should remain visible and retain
   its hash on load.
+- CDN migrations (2026-11-11): monitor edge cache misses so origin servers are
+  not overloaded, and verify CDN bot protection does not block Googlebot.
+- Traffic attribution (2026-11-12): combine `HTTP Referer` headers with Search
+  Console to identify Google Search traffic.
 
 Sources:
 
 - https://developers.google.com/search/docs/crawling-indexing/googlebot
 - https://developers.google.com/search/blog/2026/04/back-button-hijacking
+- https://developers.google.com/search/docs/essentials/spam-policies#back-button-hijacking-faq
 - https://developers.google.com/search/docs/appearance/snippet
+- https://developers.google.com/search/blog/2026/11/crawling-cdn
+- https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
 
 ## Canonical Reevaluation
 
@@ -251,8 +324,10 @@ https://developers.google.com/search/docs/crawling-indexing/canonicalization-tro
 
 ## Google Ads Keyword Planning
 
-Google Ads API v25.1 was released on August 19, 2026. Google's support table
-lists Python client 31.2.0 as the minimum for API v25.
+Google Ads API moved to a twice-monthly release cadence with v26 (October 14,
+2026), v26.1 (October 28, 2026), and v26.2 (November 11, 2026). v25.x remains
+supported through August 2027 and v26.x through November 2027. Verify minimum
+Python client-library versions on the sunset-dates page before bumping pins.
 
 Sources:
 

@@ -216,13 +216,31 @@ zero P0 issues found
 
 Nonce: [paste the 32-hex nonce provided by the orchestrator here verbatim]
 BLOCKING: false (cleared review gate; [N]/100 overall, no P0)
+<!-- review-verdict:v1
+{
+  "schema_version": 1,
+  "nonce": "[32-hex nonce verbatim]",
+  "blocking": false,
+  "reason": "cleared review gate; [N]/100 overall, no P0",
+  "overall_score": 92,
+  "categories": {
+    "Content Quality": 28,
+    "SEO Optimization": 23,
+    "E-E-A-T Signals": 14,
+    "Technical Elements": 13,
+    "AI Citation Readiness": 14
+  },
+  "p0_open": []
+}
+-->
 ```
 
 Template notes (not part of the report):
 
-- Keep the `zero P0 issues found` line exactly, on its own line, only when there is no P0. If there is a P0, replace it with one line per P0 finding and end with `BLOCKING: true ([reason])`. Never write both.
+- Emit exactly one `<!-- review-verdict:v1 {...} -->` JSON block matching the scorecard; Gate 4 validates it fail-closed (integer category scores summing to `overall_score`, empty `p0_open` and no unresolved bullets under `#### Critical` when `blocking` is `false`). For rewrites, include `"baseline_overall_score": <int>` so Gate 4 enforces no score regression in code.
+- Keep the `zero P0 issues found` line exactly, on its own line, only when there is no P0. If there is a P0, replace it with one line per P0 finding, list them in `p0_open`, and set `blocking: true` and `BLOCKING: true ([reason])`. Never write both.
 - Fill the final line from the real result: `BLOCKING: true ([why])` when the score is below 90 or any P0 exists, otherwise the `false` form shown, with the real score and a non-empty reason.
-- Fill every bracket. Keep the five category rows, the `### Overall Score: [N]/100 - [Rating]` line, one `Nonce:` line and the final `BLOCKING:` line as the last non-empty line, with nothing after it.
+- Fill every bracket. Keep the five category rows, the `### Overall Score: [N]/100 - [Rating]` line, one `Nonce:` line, one `BLOCKING:` line, and one `review-verdict:v1` JSON block.
 
 ## Nonce-bound provenance (v1.9.1)
 
@@ -232,9 +250,13 @@ This binds `review.md` to the agent invocation and to the exact files reviewed. 
 
 Do not read a nonce from the draft folder. Use only the nonce supplied by the orchestrator, lowercase, in the `Nonce:` line of the scorecard.
 
-## Blocking Decision (v1.9.0)
+## Blocking Decision (v2.4.0)
 
-The scorecard MUST end with a `BLOCKING: true|false (reason)` line. This line is machine-readable by `scripts/blog_preflight.py` Gate 4 and drives the iteration loop in the orchestrator.
+The scorecard MUST end with a `BLOCKING: true|false (reason)` line followed by
+exactly one `<!-- review-verdict:v1 {...} -->` JSON block (see template above).
+`scripts/blog_preflight.py` Gate 4 parses and validates the JSON block
+fail-closed and cross-checks it against the human-readable scorecard; legacy
+prose-only verdicts without `review-verdict:v1` are rejected.
 
 Gate 4 parses the score and P0 clearance independently, so these must appear:
 

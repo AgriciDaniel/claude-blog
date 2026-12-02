@@ -36,7 +36,7 @@ def _relock_hint(lock: Path) -> str:
     requirements = lock.with_suffix(".txt").relative_to(ROOT).as_posix()
     return (
         f"regenerate with: uv pip compile {requirements} --universal "
-        f"--generate-hashes --python-version 3.11 --output-file "
+        f"--generate-hashes --python-version 3.11.5 --output-file "
         f"{lock.relative_to(ROOT).as_posix()}"
     )
 

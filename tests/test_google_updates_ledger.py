@@ -121,9 +121,12 @@ def test_ledger_covers_current_search_contracts() -> None:
         "not ranking factors",
         "first 2MB",
         "Back-button hijacking",
+        "November 2026 core update",
+        "December 2026 core update",
         "September 2026 spam update",
         "logging errors",
         "fake reviews",
+        "Google Ads API v26",
         "Google Ads API v25.2",
     ):
         assert contract in ledger_text
@@ -281,7 +284,7 @@ def test_google_currentness_guidance_preserves_api_boundaries() -> None:
     assert "SOURCE_CONFLICT" in guidance
     assert "PENDING_OBSERVATION" in guidance
     assert "fake reviews" in guidance
-    assert "Google Ads API v25.2" in guidance
+    assert "Google Ads API" in guidance and "v26.2" in guidance
     assert "release notes and support table together" in guidance
 
 

@@ -97,12 +97,26 @@ def _has(result, *needles):
 
 
 def _review(nonce: str) -> str:
+    payload = {
+        "schema_version": 1,
+        "nonce": nonce,
+        "blocking": False,
+        "reason": "cleared all gates",
+        "overall_score": 92,
+        "categories": {
+            "Content Quality": 28,
+            "SEO Optimization": 23,
+            "E-E-A-T Signals": 14,
+            "Technical Elements": 14,
+            "AI Citation Readiness": 13,
+        },
+        "p0_open": [],
+    }
     return (
         "## Quality Review\n\n### Overall Score: 92/100\n\n"
-        "Content Quality: 28/30\nSEO Optimization: 23/25\nE-E-A-T Signals: 14/15\n"
-        "Technical Elements: 14/15\nAI Citation Readiness: 13/15\n\n"
         "zero P0 issues found\n\n"
         f"Nonce: {nonce}\nBLOCKING: false (cleared all gates)\n"
+        f"<!-- review-verdict:v1\n{json.dumps(payload, indent=2)}\n-->\n"
     )
 
 
@@ -651,7 +665,8 @@ def test_gate_2_blocks_a_repeated_body_marker_as_ambiguous(preflight, draft, mar
 
 def test_gate_2_body_hash_survives_platform_line_endings(preflight, draft):
     path = _html(draft)
-    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    normalized = path.read_bytes().replace(b"\r\n", b"\n")
+    path.write_bytes(normalized.replace(b"\n", b"\r\n"))
     assert not _has(_gate2(preflight, draft), "body was edited")
 
 

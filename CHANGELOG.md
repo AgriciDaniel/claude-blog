@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-02
+
+### Breaking Changes
+
+- **Python floor raised to `>=3.11.5`** (#109): `pyproject.toml`, lockfiles, `install.sh`, and `install.ps1` now require Python 3.11.5+ so `soupsieve` upgrades to 4.x and clears Dependabot alerts #67-#69. `uninstall.sh` retains Python 3.11+ compatibility so Debian 12 (`3.11.2`) users can still uninstall cleanly.
+- **Gate 4 requires structured verdict JSON**: `scripts/blog_preflight.py` removes the legacy prose-only Gate 4 parser and requires a single `<!-- review-verdict:v1 {...} -->` block validated for unique JSON keys, integer category sums, nonce provenance, rewrite score non-regression (`baseline_overall_score`), and outer-prose `Critical` / open `P0` / `BLOCKING:` / `Nonce:` consistency.
+- **Paid APIs require explicit `--allow-paid`**: live calls in `skills/blog-audio/scripts/generate_audio.py` (Gemini TTS) and `skills/blog-google/scripts/nlp_analyze.py` (Cloud Natural Language) now refuse to run unless `--allow-paid` is passed (`--dry-run` remains free), matching `scripts/generate_hero.py`.
+
+### Added
+
+- **Data-driven multilingual analysis (`data/language-profiles.json`)** (#108, #89): supports `en`, `id`, `tr`, `fr`, `es`, `pt`, `ru`, and `uk` with calibrated readability models (Kandel-Moles for French, Fernandez-Huerta for Spanish, Flesch-Martins for Portuguese, Flesch-Oborneva for Russian, Flesch-UK for Ukrainian, Atesman for Turkish), Unicode-aware topic/purpose detection, bounded ReDoS-safe patterns, `--lang`, and repeatable `--primary-source-domain` / `CLAUDE_BLOG_PRIMARY_SOURCE_DOMAINS` (with FQDN/IDNA validation). Shipped via both Unix and Windows ownership installers.
+- **Calibrated analyzer evaluation suite (`tests/test_analyze_eval_calibration.py`)**: verifies Goodhart keyword-stuffed spam scores `< 70`, clean English technical articles score `>= 85`, and French/Spanish/Portuguese/Russian/Ukrainian articles score accurately.
+- **GSC Search Analytics filters & GA4 gRPC retry**: added `--filter`, `--query-in`, `--page-in`, and `brandedClassification` / `webMultimodal` support to `skills/blog-google/scripts/gsc_query.py`, gRPC transient retry (`google.api_core.retry.Retry`) to `skills/blog-google/scripts/ga4_report.py`, and `untrusted_data_notice` markers across GSC, GA4, and YouTube JSON responses.
+- **Opt-in presentation setup in installers**: `install.sh --with-presentation` and `install.ps1 -WithPresentation` install the `presentation` extra and Patchright Chromium on request without changing the default lightweight install.
+- **Content Update and Pruning Lifecycle guidance** (#88): consolidated into `skills/blog/references/google-landscape-2026.md` with pointers from `blog-rewrite`, `blog-decay`, and `blog-audit`.
+- **Windows I/O safety guard and CI job**: added AST guard tests (`tests/test_windows_io_safety.py`) and a dedicated `windows-test` CI job.
+
+### Security
+
+- Upgrade `soupsieve` (`2.10 -> 4.1.3`, clearing Dependabot alerts #67-#69), `oauthlib` (`4.0.0 -> 4.0.1`, GHSA-3jp2-3mrg-2vxc), and `opentelemetry-api` (`1.45.1 -> 1.45.2`, GHSA-mf5v-w3w3-f6cg) in hash-pinned lockfiles and `uv.lock`.
+- Harden OAuth, rendering, agent boundaries, and installers after a full security audit: add RFC 7636 S256 PKCE, ephemeral loopback callback ports, and Google OAuth endpoint allowlisting in `skills/blog-google/scripts/google_auth.py`; restrict WeasyPrint fetches and escape CSS strings in `skills/blog-google/scripts/google_report.py`; escape JSX `{`/`}` in `skills/blog-chart/scripts/generate_chart_svg.py`; remove `Write`/`Edit` from `agents/blog-writer.md` and `agents/blog-translator.md` and remove local filesystem tools from `agents/blog-researcher.md` (with nonced external-content fences); add `--active-persona` safe loader to `scripts/load_untrusted_root.py`; enforce `--require-hashes` in `install.sh` and `install.ps1` with HTTPS-only clone URLs and SHA-256 helper verification in `uninstall.sh`; close Gate 2 (`<base>`, `<meta refresh>`, SMIL `values`, `data:` URLs) and Gate 4 (added-file + `.svg` staleness) bypasses in `scripts/blog_preflight.py`; never write plaintext API keys to `~/.claude/settings.json` in `skills/blog-image/scripts/setup_image_mcp.py`.
+- Fix TOCTOU stat race in `scripts/load_untrusted_root.py` (pass `fstat` mtime from opened fd), bound `scripts/quality_gate.py` frontmatter reads to `analyze_blog.MAX_INPUT_BYTES` with structured `ValueError` handling (preserving lexical symlink selection), and make `skills/blog-notebooklm/scripts/config.py` `write_private_file` atomic with `O_NOFOLLOW | O_BINARY`.
+- Expand `.github/SECURITY.md` trust boundaries (`T13` delivery pipeline) and `.github/CODEOWNERS` (`scripts/`, `data/`, `brain/`, `pyproject.toml`, `*.lock`).
+- Confine the Gate 3 browser context in `scripts/blog_preflight.py` (`_guard_context_network`) with the same allowlist `scripts/blog_render.py` uses: `file:` URLs must have an empty or `localhost` host and stay inside the draft folder without symlinks, only `data:`, `about:` and blank schemes are otherwise allowed, and everything else (remote-host `file://` UNC paths, `ftp:`, `blob:`, extension schemes) is aborted.
+- Make the installer clone URL check an allowlist: `install.sh` and `install.ps1` accept `CLAUDE_BLOG_URL` only as an `https://` URL or a local path, so `ssh://`, `ftp://`, `http://`, `git://` and `git@host:repo` values are rejected before `git` runs. `--with-presentation` / `-WithPresentation` now states that presentation extras are resolved from PyPI without hash pinning. README installer digests updated.
+
+### Changed
+
+- **Skill context-budget diet**: trimmed all 6 oversized `SKILL.md` files (`blog`, `blog-write`, `blog-rewrite`, `blog-cluster`, `blog-google`, `blog-strategy`) below 19,000 characters (~5,000 real tokens) and enforced the 19,000-character ceiling in `scripts/validate_skills.py`.
+- **Calibrated `scripts/analyze_blog.py` scoring**: fixed per-occurrence citation proximity (`re.finditer`), expanded authoritative Tier 1/2 domain lists (`pubmed.ncbi.nlm.nih.gov`, `pewresearch.org`, `developers.google.com`, `w3.org`, `ahrefs.com`, `sparktoro.com`), required substance beside `ORIGINAL DATA` / `PERSONAL EXPERIENCE` / `UNIQUE INSIGHT` tags, removed false-positive `"consider"` / `"imagine"` and prose `"schema.org"` credits, accepted single-word slugs, and rendered all reading models in Markdown reports.
+- Remove dead legacy arrays from `uninstall.sh` and isolate pytest review-nonce state via `tests/conftest.py`.
+
+### Fixed
+
+- Fix remaining Windows file I/O bugs (#105): add `os.O_BINARY` and looped bounded `os.read()` across all 15 `os.open()` call sites (preventing PNG `0x1A` Ctrl-Z EOF truncation and CRLF hash corruption), enforce `newline="\n"` and CRLF normalization in `scripts/blog_render.py`, add Windows fallback for `dir_fd` in `skills/blog-chart/scripts/generate_chart_svg.py`, and replace silent 10s `msvcrt.LK_LOCK` fallback in `scripts/blog_preflight.py` with bounded `LK_NBLCK` retry and explicit unlock.
+- Fix offline `scripts/analyze_blog.py` crash when `textstat` cannot download `nltk` `cmudict`, falling back cleanly to the built-in Flesch estimator.
+- Wire `google_auth.execute_with_retries()` into `skills/blog-google/scripts/youtube_search.py` and `indexing_notify.py` (`retry_quota=False` on quota-capped endpoints), and retry transient connection/timeout errors in `request_with_retries()` (guarding non-idempotent POST requests against retrying `ConnectionError` or `ReadTimeout`).
+- Refresh Google currentness ledger (`data/google-updates.json` + `brain/data/google-updates.json`, verified `2026-11-27`, re-checked against the official feeds `2026-12-02`) with the November 2026 core update, preannounced December 2026 core update, November 9-11 generative-AI Search logging anomaly, November 24 Ranking Hub / `gen-ai-controls` / `gen-ai-attribution-factuality`, November 23 back-button hijacking FAQ, November 16 Search Analytics API expansion, November 11-12 CDN crawling and traffic attribution docs, October 30 IETF AIPREF shared AI training control, and Google Ads API v26.x.
+- Update Gemini TTS preview shutdown dates from `2026-11-17` to Google's extended `2026-12-18` deadline and document `2027-01-01` pricing in `skills/blog-audio/references/models.md`.
+- Align `skills/blog-image/scripts/validate_image_setup.py` and `gemini-models.md` with `gemini-nano-banana-2.1`, update onboarding docs (`docs/INSTALLATION.md`, `docs/TROUBLESHOOTING.md`, `docs/MCP-INTEGRATION.md`, `.mcp.example.json`, `install.sh`, `install.ps1`) for Gate 3 Patchright Chromium setup and direct Gemini API image generation, fix 9 corrupted `|:` markdown table cells, remove internal reference contradictions, and update `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/bug_report.yml`.
+- Stub `google.genai` in `tests/test_audit_v2_4_0_fixes.py` so the audio output-path regression test runs in the `dev` environment CI installs (it failed with `ImportError` because `google-genai` is only in the `presentation` extra).
+- Align `brain/wiki/monitoring/2026 Google Update Timeline.md` and `Spam Update Response Playbook.md` with `brain/data/google-updates.json` (`last_verified: 2026-12-02`), and drop `FAQPage` from the default `@graph` example in `skills/blog-schema/SKILL.md` (FAQ rich results retired 2026-05-07).
+- Run the `windows-test` CI job on Python 3.13: the newest Windows build of 3.12 is 3.12.10, whose `html.parser` is quadratic on unclosed tags, which made the hostile-markup linearity test take minutes. `.github/SECURITY.md` and `docs/TROUBLESHOOTING.md` now name the safe patch releases (3.11.14+, 3.12.12+, 3.13.6+, any 3.14; on Windows 3.13.6+ or 3.14, since python.org ships no newer 3.11 or 3.12 installers).
+
+### Removed
+
+- Remove the discontinued `blog-studio` companion entry from `.claude-plugin/marketplace.json` (#110) and enforce a single-plugin marketplace in `scripts/validate_public_release.py` and `tests/test_manifest_layout.py` for Claude Desktop compatibility. `scripts/blog_studio_status.py` remains as the read-only preflight evidence inspector.
+
 ## [2.3.2] - 2026-11-03
 
 ### Security

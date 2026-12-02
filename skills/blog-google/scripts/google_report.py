@@ -78,7 +78,10 @@ def _h(value) -> str:
 
 
 def _css_string(value) -> str:
-    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    """Escape a value for safe interpolation inside a CSS string inside <style>."""
+    cleaned = str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\r", " ").replace("\n", " ")
+    # Escape < and > so </style> cannot break out of HTML5 rawtext <style> elements.
+    return cleaned.replace("<", "\\3c ").replace(">", "\\3e ")
 
 
 # ─── Chart Setup ─────────────────────────────────────────────────────────────
@@ -751,18 +754,44 @@ def generate_report(report_type, data, domain, output_dir, output_format="pdf"):
     out_root = Path(output_dir).resolve()
 
     def _safe_path(name: str) -> Path:
-        candidate = (out_root / name).resolve()
+        raw = out_root / name
+        if raw.is_symlink():
+            raise ValueError(f"Refusing to write through symlink: {raw}")
+        candidate = raw.resolve()
         if out_root != candidate.parent and out_root not in candidate.parents:
             raise ValueError(
                 f"Refusing to write outside output_dir: {candidate}"
             )
         return candidate
 
+    def _local_pdf_asset_allowed(url: str) -> bool:
+        import urllib.parse
+        import urllib.request
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme == "data":
+            media = parsed.path.strip().lower()
+            return media.startswith(("image/png", "image/jpeg", "image/webp", "image/gif"))
+        if parsed.scheme == "file":
+            if parsed.netloc not in ("", "localhost"):
+                return False
+            try:
+                raw_path = Path(urllib.request.url2pathname(parsed.path))
+                if raw_path.is_symlink():
+                    return False
+                resolved = raw_path.resolve()
+                resolved.relative_to(out_root)
+                return True
+            except ValueError:
+                return False
+        return False
+
     html_path = _safe_path(f"{base_name}.html")
 
     def _write_html_once() -> str:
         if str(html_path) not in result["files"]:
-            with open(html_path, "w", encoding="utf-8") as f:
+            if html_path.is_symlink():
+                raise ValueError(f"Refusing to write through symlink: {html_path}")
+            with open(html_path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(html_content)
             result["files"].append(str(html_path))
         return str(html_path)
@@ -777,7 +806,26 @@ def generate_report(report_type, data, domain, output_dir, output_format="pdf"):
             result["error"] = "PDF generation skipped: weasyprint is not installed. HTML report generated."
         else:
             try:
-                HTML(string=html_content).write_pdf(str(pdf_path))
+                try:
+                    from weasyprint.urls import URLFetcher
+                except ImportError:
+                    from weasyprint import default_url_fetcher
+                    def _fetcher(url: str, *args, **kwargs):
+                        if not _local_pdf_asset_allowed(url):
+                            raise ValueError(f"blocked external PDF asset: {url}")
+                        return default_url_fetcher(url, *args, **kwargs)
+                else:
+                    class _ReportAssetFetcher(URLFetcher):
+                        def fetch(self, url: str, headers=None):
+                            if not _local_pdf_asset_allowed(url):
+                                raise ValueError(f"blocked external PDF asset: {url}")
+                            return super().fetch(url, headers)
+                    _fetcher = _ReportAssetFetcher(
+                        allowed_protocols=("file", "data"),
+                        allow_redirects=False,
+                        fail_on_errors=True,
+                    )
+                HTML(string=html_content, url_fetcher=_fetcher).write_pdf(str(pdf_path))
                 result["files"].append(str(pdf_path))
             except Exception as e:
                 _write_html_once()

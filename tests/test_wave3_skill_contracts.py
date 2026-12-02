@@ -124,7 +124,7 @@ def test_style_decay_discourse_geo_use_trusted_absolute_script_paths() -> None:
 def test_discourse_does_not_overwrite_silently() -> None:
     text = _skill("blog-discourse")
     assert not re.search(r"--days 30 \\\n\s+--output DISCOURSE\.md", text)
-    assert '--output "<chosen output path>"' in text
+    assert "--output '<chosen output path>'" in text
 
 
 def test_locale_skills_integrate_with_one_contract_run_per_locale() -> None:

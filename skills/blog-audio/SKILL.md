@@ -12,7 +12,7 @@ argument-hint: "[generate|voices|setup] [file-or-text] [--mode summary|full|dial
 license: MIT
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
 ---
 
 # Blog Audio: Gemini TTS Narration for Blog Posts
@@ -47,7 +47,9 @@ This skill spends the user's Google AI credit and writes audio files.
   setup only, the managed `.venv`.
 - **Consent:** before the FIRST paid call in a session, state the mode, model,
   chunk count, and estimated cost, then wait for an explicit yes. The yes
-  covers only that run. Writing a blog post does not consent to audio.
+  covers only that run. Writing a blog post does not consent to audio. Pass
+  `--allow-paid` only after explicit approval (live calls fail closed without it;
+  `--dry-run` stays free).
 - **No uncapped spend:** never retry or loop on paid calls beyond the cap;
   one retry on a transient error, then report.
 - **Skips:** if the user declines, the key is missing, or setup is absent,
@@ -102,7 +104,8 @@ rules; preserve it explicitly when uninstalling if it is still needed.
 BLOG_SKILLS_DIR="${CLAUDE_BLOG_SKILLS_DIR:-${CLAUDE_SKILL_DIR}/..}"
 case "$BLOG_SKILLS_DIR" in /*) ;; *) echo "ERROR: skills dir must be absolute" >&2; exit 1 ;; esac
 AUDIO_RUN="$BLOG_SKILLS_DIR/blog-audio/scripts/run.py"
-python3 "$AUDIO_RUN" generate_audio.py --text-file blog_audio_prepared.txt --voice Charon --model flash38 --json
+# Use --dry-run to preview without billing, or add --allow-paid after user consent
+python3 "$AUDIO_RUN" generate_audio.py --text-file blog_audio_prepared.txt --voice Charon --model flash38 --allow-paid --json
 ```
 
 Put prepared narration in a file and pass `--text-file`. If you must use
@@ -223,21 +226,23 @@ If the user chose a voice, use it. Otherwise, recommend based on mode:
 Write the prepared text to a file under the working directory, then call:
 
 ```bash
-# Single voice (summary or full mode)
+# Single voice (summary or full mode; pass --allow-paid only after user consent)
 python3 "$AUDIO_RUN" generate_audio.py \
   --text-file blog_audio_prepared.txt \
   --voice Charon \
   --model flash38 \
   --output audio/post-slug.mp3 \
+  --allow-paid \
   --json
 
-# Two voices (dialogue mode)
+# Two voices (dialogue mode; pass --allow-paid only after user consent)
 python3 "$AUDIO_RUN" generate_audio.py \
   --text-file blog_audio_dialogue.txt \
   --voice Puck \
   --voice2 Kore \
   --model flash38 \
   --output audio/post-slug-dialogue.mp3 \
+  --allow-paid \
   --json
 ```
 
@@ -247,7 +252,7 @@ python3 "$AUDIO_RUN" generate_audio.py \
 - `flash-lite38`: `gemini-3.8-flash-lite-tts`, the cheaper stable model. Over
   100 languages; a few (for example Finnish and Thai) are Flash-only.
 - Legacy aliases (`flash`, `flash31`, `pro`, `legacy-flash25`, `legacy-pro25`)
-  shut down 2026-11-17 at the earliest (details in `references/models.md`), so
+  shut down 2026-12-18 (details in `references/models.md`), so
   do not use them for new work. Confirm the resolved model ID in the
   `--dry-run --json` output before spending.
 

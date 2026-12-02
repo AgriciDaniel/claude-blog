@@ -55,8 +55,9 @@ skill directories.
 
 - Vulnerabilities in upstream dependencies (`patchright`, `google-genai`,
   `weasyprint`, etc.) - please report those upstream first; we will
-  monitor and pin once a fix is published. Dependabot alerts are on, but
-  version-update PRs are disabled, so locks are refreshed by hand.
+  monitor and pin once a fix is published. Dependabot alerts are on and
+  `github-actions` version-update PRs run monthly (`limit: 2`), while `pip`
+  version-update PRs stay off so hash locks are refreshed intentionally by hand.
 - Vulnerabilities in the `@ycse/nanobanana-mcp` npm package - report to
   that package's maintainer at
   `https://www.npmjs.com/package/@ycse/nanobanana-mcp`. We pin the
@@ -88,6 +89,7 @@ plugin straddles. Findings against any of these are in scope:
 | T10 | Package-manager runtime (`pip`, `npx -y`, `patchright install`) | binary substitution, runtime CVE |
 | T11 | `sync_flow.py` upstream FLOW corpus (instruction surface) | upstream tamper, indirect prompt injection |
 | T12 | Project-root files (`BRAND.md`, `VOICE.md`, `DISCOURSE.md`) auto-loaded into orchestrator system prompt (v1.8.0) | indirect prompt injection via poisoned project repo |
+| T13 | Delivery pipeline (`blog_preflight.py`, `blog_render.py`, `generate_hero.py`, `blog_studio_status.py`: Patchright/Chromium, WeasyPrint, outbound link checks) | SSRF, symlink traversal, hostile HTML/SVG, paid API spend without `--allow-paid` |
 
 ### T12 detail (added in v1.8.0)
 
@@ -168,10 +170,11 @@ please report it.
 
 ### WebFetch / WebSearch in `blog-researcher` agent
 
-**Where**: only `agents/blog-researcher.md` declares the WebSearch and
-WebFetch tools. `blog-writer` and `blog-translator` have `Read, Write,
-Edit, Glob, Grep`; `blog-seo` and `blog-reviewer` have `Read, Grep,
-Glob`.
+**Where**: only `agents/blog-researcher.md` declares `WebSearch` and
+`WebFetch`, and it has zero local filesystem tools (breaking the lethal
+trifecta). `blog-writer`, `blog-translator`, `blog-seo`, and `blog-reviewer`
+are strictly read-only (`Read`, `Grep`, `Glob`); none of the five agents can
+write or edit files directly.
 
 **Inherent risk** (VULN-039 in audit, accepted): when an LLM agent
 fetches a URL, the response body enters the agent's context as text. If
@@ -285,9 +288,12 @@ The repo's `CHANGELOG.md` references the security commits.
 1. **Use the lock file**: `pip install --require-hashes -r
    skills/<skill>/scripts/requirements.lock`. The `setup_environment.py`
    wrapper does this automatically when a `.lock` file is present.
-2. **Pin the MCP server**: `.mcp.example.json` already pins
-   `@ycse/nanobanana-mcp@1.1.1`. Do not remove the version pin when
-   copying to your own `.mcp.json`.
+2. **Use direct Gemini API for image generation (or keep legacy MCP pinned)**:
+   Google shut down the preview image models accepted by
+   `@ycse/nanobanana-mcp@1.1.1` on 2026-06-25, so prefer the direct API path
+   (`scripts/generate_hero.py --allow-paid`, default `gemini-nano-banana-2.1`).
+   If you test any MCP server in `.mcp.json`, always keep an explicit package
+   version pin.
 3. **Use `--global` for `setup_image_mcp.py`** (the default since
    commit f48a719). This writes to `~/.claude/settings.json` (mode 0600,
    user-private) instead of the project-tracked `.mcp.json`.
@@ -308,3 +314,11 @@ The repo's `CHANGELOG.md` references the security commits.
 7. **OAuth scope minimization**: pass `--scopes gsc_readonly,ga4` to
    `google_auth.py --auth` to grant only read-only access. Default
    already excludes write capabilities.
+8. **Run a current Python patch release**: on Python 3.11.13 and older,
+   3.12.11 and older, or 3.13.5 and older, the standard library
+   `html.parser` takes quadratic time on long runs of unclosed tags, so a
+   hostile draft can stall the delivery gate's document audit
+   (`scripts/blog_preflight.py`) for minutes. Use Python 3.11.14+, 3.12.12+,
+   3.13.6+, or any 3.14 release. On Windows, python.org has no installers
+   past 3.11.9 and 3.12.10, so use 3.13.6+ or 3.14 there.
+   `requires-python` stays at `>=3.11.5`.

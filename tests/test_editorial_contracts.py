@@ -220,7 +220,9 @@ def test_docs_do_not_hotlink_or_scrape_stock_cdns() -> None:
 def test_markers_are_resolved_by_orchestrator_not_writer_agent() -> None:
     writer = _read("agents/blog-writer.md")
     assert "cannot call skills" in writer
-    assert re.search(r"Never write\s+or edit anything outside that folder", writer)
+    assert "no Write, Edit, or Bash tools" in writer
+    assert "- Write" not in writer.split("---", 2)[1]
+    assert "- Edit" not in writer.split("---", 2)[1]
     contract = _read("skills/blog/references/blog-delivery-contract.md")
     assert re.search(r"cannot call\s+skills or helpers", contract)
     write = _read("skills/blog-write/SKILL.md")
@@ -405,10 +407,16 @@ def _fill_reviewer_template(nonce: str) -> str:
               "Technical Elements": 14, "AI Citation Readiness": 14}
     for name, value in scores.items():
         block = re.sub(rf"^(\| {re.escape(name)} \| )\[N\]( \|)", rf"\g<1>{value}\2", block, flags=re.MULTILINE)
+        block = re.sub(rf'("{re.escape(name)}":\s*)\d+', rf"\g<1>{value}", block)
     block = block.replace("### Overall Score: [N]/100", "### Overall Score: 92/100")
     block = block.replace("[N]/100 overall", "92/100 overall")
     block = re.sub(r"Nonce: \[[^\]]*\]", f"Nonce: {nonce}", block)
-    return re.sub(r"\[[^\]\n]*\]", "ok", block)
+    block = block.replace('"[32-hex nonce verbatim]"', f'"{nonce}"')
+    block = block.replace(
+        "#### Critical (must fix before publishing)\n- [Issue with specific location and fix]",
+        "#### Critical (must fix before publishing)\n- None",
+    )
+    return re.sub(r"\[[^\]\n]+\]", "ok", block)
 
 
 def test_reviewer_output_template_passes_gate_4_when_followed_literally(tmp_path, monkeypatch) -> None:

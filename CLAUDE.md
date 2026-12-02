@@ -22,14 +22,14 @@ claude-blog/
   CLAUDE.md                          # Project instructions (this file)
   docs/CONTRIBUTORS.md               # Pro Hub Challenge attribution and integration decisions
   CHANGELOG.md                       # Keep a Changelog format
-  .claude-plugin/plugin.json         # Plugin manifest (v2.3.2)
-  .claude-plugin/marketplace.json    # Marketplace catalog: claude-blog (./) + optional blog-studio (git-subdir, blog-studio branch, pinned sha)
+  .claude-plugin/plugin.json         # Plugin manifest (v2.4.0)
+  .claude-plugin/marketplace.json    # Marketplace catalog: single claude-blog (./) plugin
   .mcp.example.json                  # MCP config example (tracked; .mcp.json is gitignored)
-  pyproject.toml                     # Python packaging (3.11+)
+  pyproject.toml                     # Python packaging (3.11.5+)
   brain/                             # Vendored self-contained evidence-gated Obsidian brain; not plugin payload; tooling stays under skills/
   scripts/analyze_blog.py            # 5-category quality scoring (stdlib)
   scripts/blog_preflight.py          # 5-gate delivery contract runner (v1.9.0)
-  scripts/blog_studio_status.py      # Read-only preflight evidence inspector; engine contract for Blog Studio (blog-studio branch)
+  scripts/blog_studio_status.py      # Read-only preflight evidence inspector (--draft, --project-root, --expected-run)
   scripts/blog_render.py             # md -> html -> pdf renderer; XSS-safe JSON-LD (v1.9.0)
   scripts/blog_hygiene.py            # Optional deterministic hygiene: lazy-load imgs + auto-TOC (v1.11.0)
   scripts/cognitive_load.py          # Per-section concept-density analyzer (v1.8.0)
@@ -170,7 +170,7 @@ and `/blog rewrite`; it is not a top-level user command.
 - Scripts must have docstrings, CLI interface, and JSON output
 - Follow kebab-case naming for all skill directories
 - Agents invoked via Task tool, never via Bash
-- Python 3.11+ required; dependencies in pyproject.toml
+- Python 3.11.5+ required; dependencies in pyproject.toml
 - Test with `python3 -m pytest tests/` after changes
 - The delivery order (draft, resolve markers and visuals, render, `--init-review-nonce`, review saved verbatim to `review.md`, gates, re-render and re-review after any edit) is defined once in `skills/blog/references/blog-delivery-contract.md`; skills and docs link to it instead of restating it
 - The pre-commit hook runs `scripts/quality_gate.py --select`, which skips Markdown files that are not blog posts; without `--select` the gate fails closed on any named file that lacks blog frontmatter
@@ -190,24 +190,16 @@ Submit at: claude.ai/settings/plugins/submit or platform.claude.com/plugins/subm
 /plugin install claude-blog@agricidaniel-blog
 ```
 
-### Blog Studio (blog-studio branch)
-Blog Studio, the optional status band and pipeline panel, lives in
-`plugins/blog-studio` on the `blog-studio` branch of this repository
-(https://github.com/AgriciDaniel/claude-blog/tree/blog-studio/plugins/blog-studio), not on main. Claude Desktop refuses a plugin folder that holds a
-nested plugin manifest, and the claude-blog plugin folder is the whole
-repository. The marketplace entry installs Studio from that branch with a
-`git-subdir` source pinned to a commit `sha`; bump the `sha` (and `version`)
-in `.claude-plugin/marketplace.json` for each Studio release. The install id
-and commands are unchanged:
-```
-/plugin marketplace add AgriciDaniel/claude-blog
-/plugin install blog-studio@agricidaniel-blog
-```
-Studio 0.3.0 needs claude-blog 2.3.2 or later (it passes `--manual-check`). Its
-engine contract stays on main: `scripts/blog_studio_status.py`,
-`blog_preflight.py --project-root` and `--manual-check`, covered by
-`tests/test_blog_studio_integration.py`. `tests/test_manifest_layout.py` fails
-if any nested `.claude-plugin/plugin.json` appears on main.
+### Single-Plugin Layout
+This repository ships only one plugin (`claude-blog`, `source: "./"`) in
+`.claude-plugin/marketplace.json`. Claude Desktop refuses a plugin folder that
+holds a second or nested `.claude-plugin/plugin.json`, and the former
+`blog-studio` companion plugin was discontinued and removed from the
+marketplace in v2.4.0. `scripts/blog_studio_status.py` remains on main as the
+read-only preflight evidence inspector used alongside `blog_preflight.py
+--project-root` and `--manual-check`. `tests/test_manifest_layout.py` and
+`scripts/validate_public_release.py` fail if any nested `.claude-plugin/plugin.json`
+or second marketplace entry appears.
 
 ### Standalone Install (no marketplace)
 ```bash

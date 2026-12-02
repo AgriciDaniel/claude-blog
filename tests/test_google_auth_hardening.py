@@ -105,7 +105,7 @@ def test_run_oauth_flow_prints_a_clear_message_when_the_port_is_busy(auth, tmp_p
         auth.run_oauth_flow("client.json")
     assert exc.value.code == 1
     err = capsys.readouterr().err
-    assert "8085" in err and "Address already in use" in err
+    assert "127.0.0.1:" in err and "Address already in use" in err
 
 
 def _listen_daemon(auth, state, port, timeout):

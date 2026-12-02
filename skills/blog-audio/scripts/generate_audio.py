@@ -6,9 +6,9 @@ Converts prepared text to speech using Google's Gemini TTS models.
 The default model is flash38 (gemini-3.8-flash-tts). The 3.1 and 2.5 aliases
 retain the generate_content compatibility path but are deprecated: Google's
 deprecations page (https://ai.google.dev/gemini-api/docs/deprecations, checked
-2026-10-12) lists gemini-3.1-flash-tts-preview, gemini-2.5-flash-preview-tts and
-gemini-2.5-pro-preview-tts with a shutdown date of 2026-11-17 (the earliest
-possible date). Using one prints a deprecation warning on stderr. The 3.8
+2026-12-02) lists gemini-3.1-flash-tts-preview, gemini-2.5-flash-preview-tts and
+gemini-2.5-pro-preview-tts with a shutdown date of 2026-12-18 (extended from
+2026-11-17). Using one prints a deprecation warning on stderr. The 3.8
 aliases use unary WAV responses from the Interactions API.
 
 Cost control: each chunk is one billed API call. A run that needs more than
@@ -67,11 +67,11 @@ MODELS = {
 
 DEFAULT_MODEL = "flash38"
 DEFAULT_MAX_CHUNKS = 12
-# Aliases that resolve to models Google lists for shutdown on 2026-11-17.
+# Aliases that resolve to models Google lists for shutdown on 2026-12-18.
 DEPRECATED_MODEL_ALIASES = frozenset(
     {"flash", "flash31", "pro", "legacy-flash25", "legacy-pro25"}
 )
-DEPRECATED_SHUTDOWN_DATE = datetime(2026, 11, 17, tzinfo=timezone.utc)
+DEPRECATED_SHUTDOWN_DATE = datetime(2026, 12, 18, tzinfo=timezone.utc)
 API_KEY_ENV_VARS = ("GOOGLE_AI_API_KEY", "GEMINI_API_KEY")
 
 # Audio constants (Gemini TTS output format)
@@ -729,7 +729,7 @@ def main():
         "--model", choices=sorted(MODELS), default=DEFAULT_MODEL,
         help=(
             f"TTS model alias (default: {DEFAULT_MODEL}). flash, flash31, pro, legacy-flash25 and "
-            "legacy-pro25 are deprecated; Google lists their models for shutdown on 2026-11-17."
+            "legacy-pro25 are deprecated; Google lists their models for shutdown on 2026-12-18."
         ),
     )
     parser.add_argument(
@@ -742,6 +742,11 @@ def main():
     parser.add_argument("--output", help="Output file path (default: auto-generated)")
     parser.add_argument("--json", action="store_true", help="Output structured JSON")
     parser.add_argument("--dry-run", action="store_true", help="Estimate cost without generating")
+    parser.add_argument(
+        "--allow-paid",
+        action="store_true",
+        help="Required for live billed Gemini TTS API calls (not needed with --dry-run).",
+    )
 
     args = parser.parse_args()
     if args.max_chunks < 1:
@@ -800,6 +805,18 @@ def main():
         output_result(result, args.json)
         return 0
 
+    if not args.allow_paid:
+        result = {
+            "status": "error",
+            "error": (
+                "Refusing live billed Gemini TTS call without --allow-paid. "
+                "Run --dry-run --json first, get explicit user approval for the cost, "
+                "and re-run with --allow-paid."
+            ),
+        }
+        output_result(result, args.json)
+        return 1
+
     if chunk_count_planned > args.max_chunks:
         result = {
             "status": "error",
@@ -819,6 +836,25 @@ def main():
     api_key = get_api_key()
     if not api_key:
         result = {"status": "error", "error": "No API key. Set GOOGLE_AI_API_KEY or GEMINI_API_KEY in the environment. Get one at https://aistudio.google.com/apikey"}
+        output_result(result, args.json)
+        return 1
+
+    # Validate output targets BEFORE making any billed Gemini TTS API calls.
+    try:
+        if args.output:
+            output_path = resolve_output_path(args.output)
+        else:
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output_path = resolve_output_path(f"audio_{ts}.mp3")
+        wants_mp3 = output_path.suffix.lower() in (".mp3", "")
+        if wants_mp3:
+            mp3_path = resolve_output_path(str(output_path.with_suffix(".mp3")))
+            fallback_wav_path = resolve_output_path(str(output_path.with_suffix(".wav")))
+        else:
+            mp3_path = None
+            fallback_wav_path = resolve_output_path(str(output_path.with_suffix(".wav")))
+    except (OSError, ValueError) as e:
+        result = {"status": "error", "error": f"Output path rejected: {e}"}
         output_result(result, args.json)
         return 1
 
@@ -847,33 +883,31 @@ def main():
     duration_human = f"{duration_min}:{duration_sec:02d}"
 
     try:
-        # Determine output path
-        if args.output:
-            output_path = resolve_output_path(args.output)
+        if wants_mp3 and mp3_path is not None:
+            mp3_path.parent.mkdir(parents=True, exist_ok=True)
+            # Stage intermediate WAV in a unique temp file so an existing <stem>.wav is never clobbered.
+            fd, tmp_wav_name = tempfile.mkstemp(prefix=".tts_", suffix=".wav", dir=str(mp3_path.parent))
+            os.close(fd)
+            tmp_wav_path = Path(tmp_wav_name)
+            try:
+                atomic_write_wav(pcm_data, tmp_wav_path)
+                if wav_to_mp3(tmp_wav_path, mp3_path):
+                    final_path = mp3_path
+                    final_format = "mp3"
+                else:
+                    if not args.json:
+                        print("  Warning: FFmpeg not found. Output is WAV (install ffmpeg for MP3).")
+                    atomic_write_wav(pcm_data, fallback_wav_path)
+                    final_path = fallback_wav_path
+                    final_format = "wav"
+            finally:
+                try:
+                    tmp_wav_path.unlink()
+                except OSError:
+                    pass
         else:
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_path = resolve_output_path(f"audio_{ts}.mp3")
-
-        # Write WAV, then convert to MP3
-        wav_path = resolve_output_path(str(output_path.with_suffix(".wav")))
-        atomic_write_wav(pcm_data, wav_path)
-
-        final_format = "wav"
-        final_path = wav_path
-
-        if output_path.suffix.lower() in (".mp3", ""):
-            mp3_path = resolve_output_path(str(output_path.with_suffix(".mp3")))
-            if wav_to_mp3(wav_path, mp3_path):
-                wav_path.unlink()  # Remove generated WAV after MP3 succeeds
-                final_path = mp3_path
-                final_format = "mp3"
-            else:
-                if not args.json:
-                    print("  Warning: FFmpeg not found. Output is WAV (install ffmpeg for MP3).")
-                final_path = wav_path
-                final_format = "wav"
-        elif output_path.suffix.lower() == ".wav":
-            final_path = wav_path
+            atomic_write_wav(pcm_data, fallback_wav_path)
+            final_path = fallback_wav_path
             final_format = "wav"
     except (OSError, ValueError) as e:
         result = {"status": "error", "error": f"Output path rejected: {e}"}

@@ -76,9 +76,9 @@ body:
       label: Install method
       options:
         - Plugin marketplace install (/plugin install)
-        - curl | bash (one-command installer)
+        - Git clone + install.sh (Unix)
         - Manual clone
-        - Windows PowerShell installer
+        - Windows PowerShell installer (install.ps1)
         - Other
     validations:
       required: true

@@ -13,11 +13,14 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_landscape_baseline_is_september_2026_spam_update() -> None:
+def test_landscape_baseline_is_november_2026_core_update() -> None:
     text = _read(REFS / "google-landscape-2026.md")
-    assert "## September 2026 Baseline" in text
-    assert "September 24 to October 8" in text
-    assert "Verified against Google-owned sources on 2026-10-11" in text
+    assert "## November 2026 Baseline" in text
+    assert "November 10 to November 24" in text
+    assert "December 2026 core update" in text
+    assert "Verified against Google-owned sources on 2026-12-02" in text
+    assert "## Content Update and Pruning Lifecycle" in text
+    assert "## September 2026 Baseline" not in text
     assert "## August 2026 Baseline" not in text
 
 

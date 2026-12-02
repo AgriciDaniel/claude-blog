@@ -13,6 +13,16 @@ These contributors opened pull requests against `AgriciDaniel/claude-blog` that 
 | **imong8** | [#73](https://github.com/AgriciDaniel/claude-blog/pull/73) | Declared Indonesian (`id`) language profile for the analyzer | `scripts/analyze_blog.py` |
 | **Hi-2025-Be** | [#90](https://github.com/AgriciDaniel/claude-blog/pull/90) | Methodology bonus no longer replaces the originality synthesis floor | `scripts/analyze_blog.py` |
 
+## Upstream pull requests absorbed in v2.4.0 (2026-12-02)
+
+These community pull requests were absorbed into the v2.4.0 release with security hardening, calibrated readability bands, and lockstep verification:
+
+| Contributor | Upstream PR | What the pull request addressed | Area in this repo |
+|---|---|---|---|
+| **Crackx17** | [#108](https://github.com/AgriciDaniel/claude-blog/pull/108) | French (`fr`) language profile with Kandel-Moles readability model and mute-e syllable counter | `data/language-profiles.json`, `scripts/analyze_blog.py` |
+| **Hi-2025-Be** | [#89](https://github.com/AgriciDaniel/claude-blog/pull/89) | Spanish (`es`), Portuguese (`pt`), Russian (`ru`), and Ukrainian (`uk`) language profiles, Unicode topic terms, and opt-in `--primary-source-domain` | `data/language-profiles.json`, `scripts/analyze_blog.py` |
+| **colingreig** | [#109](https://github.com/AgriciDaniel/claude-blog/pull/109) | `requires-python >= 3.11.5` and `soupsieve` 4.x upgrade clearing Dependabot alerts #67-#69 | `pyproject.toml`, lockfiles, installers |
+
 Credit these contributors by linking to their pull requests above.
 
 ## v1.8.1 through v1.8.6: Hostile-audit hardening (2026-05-17)

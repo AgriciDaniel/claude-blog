@@ -12,7 +12,7 @@ argument-hint: "[generate|edit|setup] [description-or-path]"
 license: MIT
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
   optional-mcp-package: "@ycse/nanobanana-mcp"
 ---
 
@@ -131,8 +131,8 @@ Pass the title and tags as single-quoted arguments (shell argument rule in
 
 ```bash
 python3 "$BLOG_SCRIPT_DIR/generate_hero.py" --topic '<post title>' \
-  --tags 'tag1,tag2' --out "<draft-folder>" [--width 1200] [--height 630] \
-  [--model <image-model-id>] [--replace] --allow-paid --json
+  --tags 'tag1,tag2' --out '<draft-folder>' [--width 1200] [--height 630] \
+  [--model '<image-model-id>'] [--replace] --allow-paid --json
 ```
 
 Flags: `--topic` (required), `--tags`, `--out` (required, receives

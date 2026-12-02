@@ -472,7 +472,22 @@ def render_figure(config: dict, output_format: str = "html") -> str:
 
 
 def to_mdx(markup: str) -> str:
-    """Convert common SVG attributes for JSX or MDX contexts."""
+    """Convert common SVG attributes and escape JSX expression delimiters for MDX."""
+    import secrets
+
+    nonce = secrets.token_hex(8)
+    style_blocks: list[tuple[str, str]] = []
+
+    def _stash_style(match: re.Match[str]) -> str:
+        css_body = match.group(1).replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
+        token = f"__MDX_STYLE_{nonce}_{len(style_blocks)}__"
+        style_blocks.append((token, f"<style>{{`{css_body}`}}</style>"))
+        return token
+
+    markup = re.sub(r"<style>(.*?)</style>", _stash_style, markup, flags=re.DOTALL)
+    # Escape { and } in text/attribute content so untrusted strings cannot inject JSX expressions.
+    markup = markup.replace("{", "&#123;").replace("}", "&#125;")
+
     replacements = {
         "class=": "className=",
         "text-anchor": "textAnchor",
@@ -485,6 +500,8 @@ def to_mdx(markup: str) -> str:
     for old, new in replacements.items():
         markup = markup.replace(old, new)
     markup = re.sub(r'style="([^"]*)"', style_attr_to_jsx, markup)
+    for token, block in style_blocks:
+        markup = markup.replace(token, block, 1)
     return markup
 
 
@@ -519,7 +536,7 @@ def reject_symlink_path(path: Path, root: Path) -> None:
         parts.append(current)
         current = current.parent
     for candidate in parts:
-        if candidate.exists() and candidate.is_symlink():
+        if candidate.is_symlink():
             raise ChartError(f"Refusing symlink path: {candidate}")
 
 
@@ -585,35 +602,69 @@ def output_display_path(output_arg: str, output_path: Path, root: Path) -> str:
 
 def write_text_atomic_no_follow(path: Path, text: str) -> None:
     """Atomically write text without following a final-path symlink."""
-    dir_flags = os.O_RDONLY
-    if hasattr(os, "O_DIRECTORY"):
-        dir_flags |= os.O_DIRECTORY
-    if hasattr(os, "O_NOFOLLOW"):
-        dir_flags |= os.O_NOFOLLOW
+    if path.is_symlink():
+        raise ValueError(f"Refusing to write through symlink: {path}")
 
-    dir_fd = os.open(path.parent, dir_flags)
+    binary_flag = getattr(os, "O_BINARY", 0)
     tmp_name = f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
+
+    if os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY"):
+        dir_flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+        dir_fd = os.open(path.parent, dir_flags)
+        tmp_created = False
+        try:
+            file_flags = (
+                os.O_WRONLY
+                | os.O_CREAT
+                | os.O_EXCL
+                | getattr(os, "O_NOFOLLOW", 0)
+                | binary_flag
+            )
+            fd = os.open(tmp_name, file_flags, 0o600, dir_fd=dir_fd)
+            tmp_created = True
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            tmp_created = False
+            os.fsync(dir_fd)
+        finally:
+            if tmp_created:
+                try:
+                    os.unlink(tmp_name, dir_fd=dir_fd)
+                except OSError:
+                    pass
+            os.close(dir_fd)
+        return
+
+    # Windows fallback: dir_fd and O_DIRECTORY are unavailable on Windows.
+    tmp_path = path.parent / tmp_name
     tmp_created = False
     try:
-        file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        if hasattr(os, "O_NOFOLLOW"):
-            file_flags |= os.O_NOFOLLOW
-        fd = os.open(tmp_name, file_flags, 0o600, dir_fd=dir_fd)
+        file_flags = (
+            os.O_WRONLY
+            | os.O_CREAT
+            | os.O_EXCL
+            | getattr(os, "O_NOFOLLOW", 0)
+            | binary_flag
+        )
+        fd = os.open(str(tmp_path), file_flags, 0o600)
         tmp_created = True
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_name, path.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        if path.is_symlink():
+            raise ValueError(f"Refusing to write through symlink: {path}")
+        os.replace(tmp_path, path)
         tmp_created = False
-        os.fsync(dir_fd)
     finally:
         if tmp_created:
             try:
-                os.unlink(tmp_name, dir_fd=dir_fd)
+                tmp_path.unlink()
             except OSError:
                 pass
-        os.close(dir_fd)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -636,7 +687,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.output:
             output_path = resolve_under_root(args.output, root, must_exist=False)
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            if output_path.exists() and output_path.is_symlink():
+            if output_path.is_symlink():
                 raise ChartError(f"Refusing symlink output: {output_path}")
             write_text_atomic_no_follow(output_path, markup + os.linesep)
             result["output"] = output_display_path(args.output, output_path, root)
@@ -644,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
             result["content"] = markup
         emit(result, args.json)
         return 0
-    except (ChartError, OSError) as exc:
+    except (ChartError, OSError, ValueError) as exc:
         emit({"status": "error", "error": str(exc)}, args.json)
         return 1
 

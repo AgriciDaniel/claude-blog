@@ -4,6 +4,11 @@
 # Security-critical paths require explicit review
 skills/ @AgriciDaniel
 agents/ @AgriciDaniel
+scripts/ @AgriciDaniel
+data/ @AgriciDaniel
+brain/ @AgriciDaniel
+pyproject.toml @AgriciDaniel
+*.lock @AgriciDaniel
 .claude-plugin/ @AgriciDaniel
 .mcp.json @AgriciDaniel
 .mcp.example.json @AgriciDaniel

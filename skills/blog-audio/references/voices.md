@@ -78,11 +78,11 @@ for compatibility:
 |-------|----|----------------|--------------|------|
 | Gemini 3.8 Flash TTS | `gemini-3.8-flash-tts` | Yes | Yes | Current general-purpose TTS model |
 | Gemini 3.8 Flash Lite TTS | `gemini-3.8-flash-lite-tts` | Yes | Yes | Current lower-cost TTS model |
-| Gemini 3.1 Flash TTS Preview | `gemini-3.1-flash-tts-preview` | Yes | Yes | Legacy alias; shuts down 2026-11-17 (earliest), migrate to 3.8 |
-| Gemini 2.5 Flash Preview TTS | `gemini-2.5-flash-preview-tts` | Yes | Yes | Local `legacy-flash25` alias; shuts down 2026-11-17 (earliest) |
-| Gemini 2.5 Pro Preview TTS | `gemini-2.5-pro-preview-tts` | Yes | Yes | Local `pro` and `legacy-pro25` aliases; shuts down 2026-11-17 (earliest) |
+| Gemini 3.1 Flash TTS Preview | `gemini-3.1-flash-tts-preview` | Yes | Yes | Legacy alias; shuts down 2026-12-18, migrate to 3.8 |
+| Gemini 2.5 Flash Preview TTS | `gemini-2.5-flash-preview-tts` | Yes | Yes | Local `legacy-flash25` alias; shuts down 2026-12-18 |
+| Gemini 2.5 Pro Preview TTS | `gemini-2.5-pro-preview-tts` | Yes | Yes | Local `pro` and `legacy-pro25` aliases; shuts down 2026-12-18 |
 
-**Runtime note:** `flash`, `flash31`, `pro`, and the `legacy-*` aliases map to the legacy IDs above (Google's deprecations page, 2026-10-12, lists their earliest shutdown as 2026-11-17). Pass `--model flash38` or `--model flash-lite38` explicitly.
+**Runtime note:** `flash`, `flash31`, `pro`, and the `legacy-*` aliases map to the legacy IDs above (Google's deprecations page, checked 2026-12-02, lists their shutdown date as 2026-12-18). Pass `--model flash38` or `--model flash-lite38` explicitly.
 `flash38` and `flash-lite38` use the Interactions API and validate unary WAV
 output before normalizing it for the existing audio pipeline. Dialogue requires
 explicit `Speaker1:` and `Speaker2:` labels. Offline SDK and parsing checks do

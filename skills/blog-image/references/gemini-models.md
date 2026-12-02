@@ -33,7 +33,7 @@ compatibility boundary and does not accept this ID.
 | **Rate Limits** | Check live project limits in AI Studio and the rate limits page |
 | **Output Tokens** | 1K: 1,120, 2K: 1,680, 4K: 2,520 |
 | **Cost** | $0.045 (0.5K), $0.067 (1K), $0.101 (2K), $0.151 (4K) per image |
-| **Best For** | Existing integrations that already use it; the script's current default constant |
+| **Best For** | Existing integrations that already use it (superseded by `gemini-nano-banana-2.1` as `generate_hero.py`'s default constant) |
 
 ### gemini-3.1-flash-lite-image (Low Latency)
 | Property | Value |

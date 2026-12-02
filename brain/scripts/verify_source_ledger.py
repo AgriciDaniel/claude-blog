@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlparse, urlunsplit
 
-from source_evidence import can_support, ledger_errors, ledger_index, lifecycle, source_errors
+from source_evidence import _default_as_of, can_support, ledger_errors, ledger_index, lifecycle, source_errors
 
 REPO = Path(__file__).resolve().parent.parent
 LEDGER_PATH = REPO / "references" / "source-ledger.json"
@@ -55,7 +55,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="references/source-review-2026-08-25.json",
         help="Brain-relative explicit review decisions.",
     )
-    parser.add_argument("--as-of", default=date.today().isoformat())
+    parser.add_argument("--as-of", default=_default_as_of().isoformat())
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument(

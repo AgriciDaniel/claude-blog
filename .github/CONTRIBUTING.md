@@ -45,7 +45,7 @@ claude-blog/
 ### Code Style
 
 **Python (scripts/, skills/*/scripts/):**
-- Python 3.11+. Use `from __future__ import annotations` in new files for forward-compatible type hints.
+- Python 3.11.5+. Use `from __future__ import annotations` in new files for forward-compatible type hints.
 - Stdlib-only for new scripts unless a hard dependency is justified. Existing scripts use `argparse`, `json`, `pathlib`, `datetime`, `re`, `collections`, `sys`.
 - CLI shape: docstring (with Usage block) + argparse + `--format json|markdown` flag + return-code int.
 - File I/O: use `pathlib.Path`, NEVER unrestricted user paths. Validate via the `_validate_input_path` / `_validate_output_path` helpers in `scripts/discourse_research.py` (refuses symlinks, enforces size cap, checks regular file).

@@ -14,7 +14,7 @@ license: MIT
 compatibility: Requires Claude Code and claude-blog (provides blog-write, blog-chart, blog-image)
 metadata:
   author: AgriciDaniel
-  version: "2.3.2"
+  version: "2.4.0"
   category: blog
 user-invocable: true
 argument-hint: "[plan|execute] [seed-keyword|cluster-plan.json]"
@@ -56,28 +56,10 @@ keyword. Three layers: Semantic Clustering (the brain), Cluster Architecture
 - `${CLAUDE_SKILL_DIR}/references/cluster-architecture.md` (hub-and-spoke specs, schema strategy, link-density rules)
 - `${CLAUDE_SKILL_DIR}/references/execution-workflow.md` (execution order, context injection, scorecard, failure handling)
 
-## Cross-references to existing claude-blog skills
+## Cross-references & Routing
 
-| Skill | When this skill calls it |
-|-------|--------------------------|
-| `/blog strategy` | Upstream planning. `plan --from strategy` consumes its Cluster Build Plan tables. |
-| `/blog write` | Per-post execution. Each spoke and the pillar are produced by `blog-write` with a prepended cluster-context block. |
-| `blog-chart` (internal) | Invoked by the orchestrator during `blog-write` for inline SVG charts. No direct call from this skill. |
-| `/blog image` | Not called by this skill. Each post's hero is created once by `blog-write`'s delivery contract (via `generate_hero.py`); see Step 4. |
-| `/blog seo-check` | Recommended after execution for per-post on-page validation. |
-| `/blog cannibalization` | Recommended after execution to confirm zero keyword overlap across the cluster. |
-| `/blog schema` | Recommended after execution to add `BreadcrumbList`, `ItemList`, and `Article` schema. |
-
-This skill never modifies files belonging to other skills. The orchestrator invokes the sub-skills (`blog-write`, `blog-analyze`) itself, one post at a time, never inside an agent: `blog-write` starts its own agents (researcher, writer, reviewer), and an agent cannot start another agent.
-
-## Command Routing
-
-1. Parse the user's command to determine the sub-command.
-2. If the user typed only `/blog cluster`, ask: "Would you like to **plan** a new cluster or **execute** an existing plan?"
-3. Route:
-   - `plan <keyword>` to the Plan Phase (below)
-   - `plan --from strategy [path]` to the Strategy Import flow (below)
-   - `execute [path]`, `build`, or `run` to the Execute Phase (below)
+- **Skill boundaries:** `plan --from strategy` consumes `/blog strategy` tables; Execute calls `/blog write` sequentially (which internally runs `blog-chart` and creates one hero via `generate_hero.py`; never call `/blog image` directly here); run `/blog seo-check`, `/blog cannibalization`, and `/blog schema` afterward. Never modify files owned by other skills; invoke `blog-write` and `blog-analyze` one post at a time from this orchestrator (never inside a subagent).
+- **Routing:** if bare `/blog cluster`, ask whether to **plan** or **execute**; route `plan <keyword>` -> Plan Phase, `plan --from strategy [path]` -> Strategy Import, `execute [path]`/`build`/`run` -> Execute Phase.
 
 ---
 
@@ -85,50 +67,13 @@ This skill never modifies files belonging to other skills. The orchestrator invo
 
 Reference: `${CLAUDE_SKILL_DIR}/references/semantic-clustering.md`
 
-### Step 1. Seed keyword expansion
+### Step 1-2. Expand and cluster keywords
 
-Use WebSearch to expand the seed into a keyword universe of 30 to 50 phrases:
+Use WebSearch to expand `<seed>` to 30-50 phrases (direct search + PAA, long-tail modifiers, question mining, commercial/informational/transactional variants, `<seed> <current year>` from system date). Group using `${CLAUDE_SKILL_DIR}/references/semantic-clustering.md`: SERP overlap (>=4 shared top-10 results = same intent), intent classification, entity mapping, and branch grouping.
 
-1. Direct search of `<seed>` to capture related searches and "People also ask".
-2. Long-tail expansion: `<seed> guide`, `<seed> tips`, `<seed> tools`, `<seed> examples`, `<seed> vs`, `best <seed>`, `how to <seed>`.
-3. Question mining: `what is <seed>`, `how does <seed> work`, `why <seed>`, `<seed> for beginners`.
-4. Intent variants: add commercial modifiers (best, top, review, comparison, pricing), informational modifiers (guide, tutorial, explained, examples), and transactional modifiers (buy, download, tool, software, service).
-5. Year freshness: `<seed> <current year>`. Take the current year from the system date; never hard-code a year.
+### Step 3-4. Cluster architecture & internal link matrix
 
-### Step 2. Semantic clustering
-
-Group the expanded keywords using the priority rules in `${CLAUDE_SKILL_DIR}/references/semantic-clustering.md`:
-
-1. **SERP Overlap Analysis** is the primary signal. Two keywords with 4 or more shared top-10 results usually target the same intent and should be considered for one post.
-2. **Intent Classification** assigns each keyword to informational, commercial, transactional, or navigational.
-3. **Entity Mapping** identifies the people, products, frameworks, and organizations Google associates with the topic.
-4. **Grouping** combines keywords that share intent and topical proximity. Each group becomes one branch of the hub and spoke.
-
-### Step 3. Cluster architecture design
-
-Reference: `${CLAUDE_SKILL_DIR}/references/cluster-architecture.md`
-
-Build the hub and spoke:
-
-- **Pillar (hub)**: targets the broadest keyword. Planning estimate (optional): 2,500 to 4,000 words. Template `pillar-page`. Links down to every spoke.
-- **Spokes**: each targets a long-tail cluster. Planning estimate (optional): 1,200 to 1,800 words. Template auto-selected by intent. Links up to the pillar and across to siblings.
-
-Cluster formation rules:
-
-- Normal mode: 2 to 5 clusters per pillar, 2 to 4 spokes per cluster, total 1 pillar plus 5 to 15 spokes.
-- Small-cluster mode: for narrow seeds, allow 1 pillar plus 2 to 4 spokes only after warning the user and asking for confirmation.
-- Every spoke targets a unique primary keyword (zero cannibalization).
-
-### Step 4. Internal link matrix
-
-For each spoke `S`:
-
-- `S` to Pillar (always; anchor text uses the pillar's primary keyword).
-- Pillar to `S` (always; anchor text uses `S`'s primary keyword).
-- `S` to other spokes in the same cluster (2 to 3 links each, contextual anchors).
-- `S` to spokes in adjacent clusters (0 to 1 links, only when semantically relevant).
-
-Verify every spoke has at least 2 incoming links. Count total planned interlinks.
+Following `${CLAUDE_SKILL_DIR}/references/cluster-architecture.md`, build 1 Pillar (`pillar-page`, optional estimate 2,500-4,000 words) + 5-15 Spokes across 2-5 clusters (optional estimate 1,200-1,800 words; small-cluster mode of 2-4 spokes requires warning + confirmation; unique primary keyword per post). Plan bidirectional links (Spoke <-> Pillar, 2-3 same-cluster sibling links, 0-1 adjacent-cluster links) so every spoke has >=2 incoming links.
 
 ### Step 5. Generate output files
 
@@ -146,47 +91,7 @@ All plan and execute artifacts go into a single subdirectory of the current work
 
 #### `cluster-plan.json` schema
 
-```json
-{
-  "seed_keyword": "<seed>",
-  "generated_at": "YYYY-MM-DDTHH:MM:SSZ",
-  "pillar": {
-    "id": "P",
-    "title": "Title of the pillar",
-    "primary_keyword": "broadest keyword",
-    "secondary_keywords": ["..."],
-    "search_volume_estimate": "high|medium|low",
-    "template": "pillar-page",
-    "word_count_target": 3000,
-    "cluster": "pillar"
-  },
-  "clusters": [
-    {
-      "name": "Cluster A: Theme",
-      "intent": "informational|commercial|transactional",
-      "color": "#2563eb",
-      "posts": [
-        {
-          "id": "A1",
-          "title": "Post title",
-          "primary_keyword": "long-tail keyword",
-          "secondary_keywords": ["..."],
-          "search_volume_estimate": "high|medium|low",
-          "template": "how-to-guide",
-          "word_count_target": 1500,
-          "links_to": ["P", "A2"],
-          "links_from": ["P", "A2"]
-        }
-      ]
-    }
-  ],
-  "total_posts": 9,
-  "total_interlinks": 23,
-  "estimated_total_words": 18000
-}
-```
-
-Note: volume estimates are relative indicators (high, medium, low) derived from SERP signals, not absolute search volumes. For precise data, the user should consult Ahrefs, SEMrush, or DataForSEO (`seo-dataforseo` comes from the separate claude-seo plugin, if installed).
+Emit `cluster-plan.json` following the JSON schema in `${CLAUDE_SKILL_DIR}/references/cluster-architecture.md` (`seed_keyword`, `generated_at`, `pillar`, `clusters[]` with `posts[]` including `links_to`/`links_from`, `total_posts`, `total_interlinks`, `estimated_total_words`). Volume estimates (`high|medium|low`) are relative SERP indicators; consult Ahrefs, SEMrush, or DataForSEO (`seo-dataforseo` from `claude-seo`, if installed) for exact volumes.
 
 #### `cluster-map.html` (XSS-safe)
 
@@ -340,59 +245,10 @@ After all attempted posts complete, produce a markdown scorecard covering:
 
 ### Step 8. Final report
 
-Return a concise summary to the user with totals, the scorecard path, and the next-action commands.
+Return a concise summary with totals, scorecard path (`cluster-scorecard.md`), any `cluster-link-patches.md` items, and next-action commands (`/blog schema`, `/blog seo-check`, `/blog cannibalization`, `/blog repurpose`).
 
----
+## Quality Gates & Error Handling
 
-## Output Artifacts (summary)
-
-| File | Phase | Format |
-|------|-------|--------|
-| `cluster-plan.json` | Plan | JSON |
-| `cluster-map.html` | Plan | Static HTML + inline SVG, no JavaScript |
-| `pillar-<slug>.md` | Execute | Markdown (or platform-detected format) |
-| `<spoke-slug>.md` | Execute | Markdown (or platform-detected format) |
-| `cluster-link-patches.md` | Execute (only when delivered posts miss a planned link) | Markdown patch list |
-| `cluster-scorecard.md` | Execute | Markdown |
-
----
-
-## Quality Gates
-
-| Gate | Check | Action on fail |
-|------|-------|----------------|
-| Cluster minimum | At least 2 clusters with at least 2 posts each | Warn during plan; suggest expansion |
-| Cannibalization | No two posts share primary keyword | Block execution; require plan adjustment |
-| Link completeness | Every post has 2 or more incoming internal links | Warn in scorecard |
-| Length estimate | Pillars often need more depth than spokes | Pass to `blog-write` as optional planning context; never enforce a raw word minimum |
-| Intent diversity | At least 2 distinct intents across clusters | Warn in scorecard |
-| Template diversity | Templates follow each post's intent; a cluster of one repeated template is worth a look | Note in scorecard, never a fail |
-
----
-
-## Error Handling
-
-| Scenario | Action |
-|----------|--------|
-| Seed keyword too broad (more than 50 keyword variants) | Suggest narrowing the focus before clustering. |
-| Seed keyword too narrow (fewer than 5 keyword variants) | Offer a smaller cluster (pillar plus 2 to 3 spokes) or suggest broadening. |
-| WebSearch unavailable | Produce a draft plan only and require user confirmation, imported keyword data, or SERP data before execution. |
-| `blog-write` fails a quality gate or content generation | Stop the batch, save progress, mark remaining posts as skipped, and require manual inspection or explicit resume. |
-| `blog-write` not installed | Return: "blog-cluster requires claude-blog. Install it before running this skill." |
-| `cluster-plan.json` malformed | Validate JSON and report parse errors with line numbers. |
-| User cancels execution | Save progress; resume on next invocation with already-written posts auto-detected. |
-| No hero can be produced for a post | The delivery contract requires one: that post fails and the batch stops (Step 6). Offer stock-only heroes. |
-
----
-
-## Differentiation from related claude-blog skills
-
-| Skill | Role | What blog-cluster adds |
-|-------|------|------------------------|
-| `blog-strategy` | Plans 3 to 5 content pillars and draws hub-and-spoke diagrams as a strategic exercise | Performs SERP-based semantic clustering, then executes the plan into real, interlinked posts. |
-| `blog-calendar` | Schedules publication dates around topic clusters | Does not build clusters or write posts; this skill does both. |
-| `blog-cannibalization` | Detects keyword overlap in existing content | Diagnostic only. blog-cluster prevents cannibalization at the planning stage. |
-| `blog-write` | Writes one post at a time | blog-cluster orchestrates many `blog-write` calls with shared cluster context and bidirectional linking. |
-| `blog-outline` | Generates a single SERP-informed outline | blog-cluster generates an outline-equivalent across an entire cluster, then writes the posts. |
-
-blog-cluster is the general contractor: it analyzes the topic, draws the data-driven plan, and builds the entire structure from a single seed keyword.
+- **Plan gates:** block execution if any two posts share a primary keyword; warn on fewer than 2 clusters of 2+ posts, fewer than 2 distinct intents, or fewer than 2 incoming links per post; treat word-count estimates and template diversity as advisory only.
+- **Error handling:** narrow seeds >50 variants or offer small-cluster mode (<5 variants); without WebSearch, emit draft plan only and require confirmation/imported data; validate `cluster-plan.json` syntax with line numbers; if `blog-write` is unavailable, tell the user `claude-blog` is required; stop immediately on any post quality-gate failure or missing hero (Step 6) and preserve completed posts for resume on cancel.
+- **Scope:** unlike `blog-strategy` (high-level pillars), `blog-calendar` (scheduling), `blog-cannibalization` (post-hoc overlap check), or single-post `blog-write`/`blog-outline`, `blog-cluster` owns SERP-validated cluster planning and coordinated multi-post execution.

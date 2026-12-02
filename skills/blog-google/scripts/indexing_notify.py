@@ -28,13 +28,13 @@ from urllib.parse import urlparse
 
 try:
     from google_auth import (
-        describe_google_api_error, get_oauth_credentials, safe_exception_text, setup_hint,
+        describe_google_api_error, execute_with_retries, get_oauth_credentials, safe_exception_text, setup_hint,
     )
 except ImportError:
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from google_auth import (
-        describe_google_api_error, get_oauth_credentials, safe_exception_text, setup_hint,
+        describe_google_api_error, execute_with_retries, get_oauth_credentials, safe_exception_text, setup_hint,
     )
 
 try:
@@ -193,7 +193,11 @@ def notify_url(
     }
 
     try:
-        response = service.urlNotifications().publish(body=body).execute()
+        # retry_quota=False preserves batch_notify's fast-stop on HTTP 429.
+        response = execute_with_retries(
+            service.urlNotifications().publish(body=body),
+            retry_quota=False,
+        )
         metadata = response.get("urlNotificationMetadata", {})
         latest = metadata.get("latestUpdate", {}) or metadata.get("latestRemove", {})
         result["notify_time"] = latest.get("notifyTime")
@@ -246,7 +250,10 @@ def get_notification_metadata(url: str) -> dict:
         return result
 
     try:
-        response = service.urlNotifications().getMetadata(url=url).execute()
+        response = execute_with_retries(
+            service.urlNotifications().getMetadata(url=url),
+            retry_quota=False,
+        )
         update = response.get("latestUpdate", {})
         remove = response.get("latestRemove", {})
 
@@ -314,8 +321,7 @@ def batch_notify(
         )
         result["not_submitted"] = list(urls[DAILY_QUOTA:])
         urls = urls[:DAILY_QUOTA]
-
-    if len(urls) > 50:
+    elif len(urls) > 50:
         result["quota_warning"] = (
             f"Submitting {len(urls)} URLs will use {len(urls)}/{DAILY_QUOTA} "
             f"of your daily quota."
@@ -337,7 +343,7 @@ def batch_notify(
             if notification.get("quota_exceeded"):
                 not_attempted = [u.strip() for u in urls[i + 1:] if u.strip()]
                 result["stopped_on_quota"] = True
-                result["not_submitted"] = [url] + not_attempted
+                result["not_submitted"] = [url] + not_attempted + list(result["not_submitted"])
                 result["error"] = (
                     f"Stopped: daily quota exceeded after {result['summary']['success']} "
                     f"successful submissions. {len(result['not_submitted'])} URL(s) were NOT "

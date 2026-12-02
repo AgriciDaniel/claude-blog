@@ -18,7 +18,7 @@ Legacy hostname also works: `https://www.googleapis.com/pagespeedonline/v5/runPa
 
 Response contains `loadingExperience` (URL-level CrUX), `originLoadingExperience` (origin CrUX), and `lighthouseResult` with category scores and audit details.
 
-**Note:** Google has signaled intent to remove CrUX from PSI, but as of April 2026 CrUX field
+**Note:** Google has signaled intent to remove CrUX from PSI, but as of November 2026 CrUX field
 data (`loadingExperience`, `originLoadingExperience`) is still returned in PSI responses. The
 standalone CrUX API is the recommended long-term solution for field data; use PSI primarily
 for Lighthouse lab scores.
@@ -62,7 +62,7 @@ as timeseries arrays (`p75s[]`, `densities[]`). Default is 25; configurable via
 
 ## Core Web Vitals Thresholds
 
-Current as of March 2026. INP replaced FID on March 12, 2024.
+Verified November 2026. INP replaced FID on March 12, 2024.
 
 **Core Web Vitals (the 3 official CWV):**
 
@@ -91,9 +91,9 @@ Current as of March 2026. INP replaced FID on March 12, 2024.
 |-------|------|-------------|
 | `startDate` | string | Required. YYYY-MM-DD |
 | `endDate` | string | Required. YYYY-MM-DD |
-| `dimensions` | string[] | `query`, `page`, `country`, `device`, `date`, `searchAppearance` |
-| `type` | string | `web`, `image`, `video`, `news`, `discover`, `googleNews` |
-| `dimensionFilterGroups` | object[] | Filter groups with `dimension`, `operator`, `expression` |
+| `dimensions` | string[] | `query`, `page`, `country`, `device`, `date`, `searchAppearance`, `brandedClassification` (added 2026-11-16) |
+| `type` | string | `web`, `image`, `video`, `news`, `discover`, `googleNews`, `webMultimodal` (added 2026-11-16: Lens, Circle to Search, image uploads) |
+| `dimensionFilterGroups` | object[] | Filter groups with `dimension`, `operator`, `expression`, or `filterLists` (added 2026-11-16 for multi-country/multi-device filters) |
 | `rowLimit` | int | 1-25000 (default: 1000) |
 | `startRow` | int | Pagination offset (default: 0) |
 | `dataState` | string | `final` (default), `all`, `hourly_all` (April 2025, requires `hour` dimension) |
@@ -218,10 +218,13 @@ Gold-standard source for keyword search volume. Methods: **GenerateKeywordIdeas*
 from seeds), **GenerateKeywordHistoricalMetrics** (volume for specific keywords), and
 **GenerateKeywordForecastMetrics** (future projections). Returns volume, competition, CPC bids.
 
-**Current API version guidance:** Google Ads API release notes list v25.2 dated
-2026-09-23. Check the release notes and support table together before changing
-a client or versioned path. The repository's existing client constraint may
-lag the current Python package, so validate Keyword Plan compatibility offline:
+**Current API version guidance:** Google Ads API moved to a twice-monthly
+release cadence with v26 (2026-10-14), v26.1 (2026-10-28), and v26.2
+(2026-11-11); v25.x remains supported until August 2027 and v26.x until
+November 2027. Check the release notes and support table together before
+changing a client or versioned path. The repository's existing client
+constraint may lag the current Python package, so validate Keyword Plan
+compatibility offline:
 https://developers.google.com/google-ads/api/docs/release-notes
 https://developers.google.com/google-ads/api/docs/sunset-dates
 
