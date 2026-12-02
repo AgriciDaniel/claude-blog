@@ -15,7 +15,8 @@ set -euo pipefail
 #                           install. Each one is first copied to
 #                           ~/.claude/claude-blog-backups/<timestamp>/.
 #   --with-presentation     Opt-in: also install presentation extras (Patchright,
-#                           WeasyPrint, Pillow, Markdown, google-genai) and run
+#                           WeasyPrint, Pillow, Markdown, google-genai; resolved
+#                           from PyPI without hash pinning) and run
 #                           `python3 -m patchright install chromium` for Gate 3.
 #   CLAUDE_BLOG_SKIP_PIP=1  Skip the optional Python dependency step.
 # Source: https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.sh
@@ -175,6 +176,7 @@ install_presentation_extras() {
         return 0
     fi
     echo "→ Installing opt-in presentation extras and Chromium browser..."
+    echo "  Note: presentation extras are resolved from PyPI without hash pinning (unlike the default hash-locked install)."
     local pip_args=(--quiet "${source_dir}[presentation]")
     if ! python3 -c 'import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)' >/dev/null 2>&1; then
         pip_args=(--user "${pip_args[@]}")
@@ -220,9 +222,9 @@ main() {
             echo "ERROR: CLAUDE_BLOG_REF must be a commit SHA, tag or branch name (got '${ref}')." >&2
             return 1
         fi
-        if [[ "${url}" == -* || "${url}" == *::* ]] \
-            || printf '%s' "${url}" | LC_ALL=C grep -Eiq '^(http|git)://' \
-            || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+        if [[ "${url}" == -* || "${url}" == *::* || "${url}" == *$'\n'* || "${url}" == *$'\r'* ]] \
+            || printf '%s' "${url}" | LC_ALL=C grep -q '[[:cntrl:]]' \
+            || ! printf '%s' "${url}" | LC_ALL=C grep -Eiq '^(https://[^[:space:]]+|/[^/].*|\.\.?/.+)$'; then
             echo "ERROR: CLAUDE_BLOG_URL must be an https:// URL or local repository path (got an unsafe value)." >&2
             return 1
         fi

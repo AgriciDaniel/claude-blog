@@ -1512,26 +1512,48 @@ def gate_2_format_completeness(draft_dir: Path, slug: str | None = None) -> dict
 
 
 def _guard_context_network(context: Any, root_resolved: Path) -> None:
-    """Confine a Gate 3 browser context to the draft folder.
+    """Confine a Gate 3 browser context to the draft folder using an allowlist.
 
-    HTTP(S) requests are aborted, file reads outside the draft are aborted,
-    and WebSocket connections are closed before they reach the network
-    (``route`` does not cover WebSockets). Service workers are blocked at
-    context creation by the caller.
+    Only local ``file:`` URLs (empty or ``localhost`` netloc, no symlinks
+    inside ``root_resolved``, resolved path confined to ``root_resolved``),
+    ``data:``, ``about:``, and blank schemes are allowed. All other requests
+    (including ``http:``, ``https:``, ``ftp:``, remote-host ``file:``,
+    ``blob:``, and extension schemes) are aborted, and WebSocket connections
+    are closed before they reach the network (``route`` does not cover
+    WebSockets). Service workers are blocked at context creation by the caller.
     """
     def route_guard(route):
-        parsed = urllib.parse.urlparse(route.request.url)
-        if parsed.scheme in ("http", "https"):
+        try:
+            parsed = urllib.parse.urlparse(route.request.url)
+        except ValueError:
             route.abort()
             return
         if parsed.scheme == "file":
-            try:
-                req_path = Path(urllib.request.url2pathname(parsed.path)).resolve()
-                req_path.relative_to(root_resolved)
-            except ValueError:
+            if (parsed.netloc or "").lower() not in ("", "localhost"):
                 route.abort()
                 return
-        route.continue_()
+            try:
+                raw_path = Path(urllib.request.url2pathname(parsed.path))
+                if raw_path.is_symlink():
+                    route.abort()
+                    return
+                req_path = raw_path.resolve()
+                rel = req_path.relative_to(root_resolved)
+                probe = root_resolved
+                for part in rel.parts:
+                    probe = probe / part
+                    if probe.is_symlink():
+                        route.abort()
+                        return
+            except (OSError, ValueError):
+                route.abort()
+                return
+            route.continue_()
+            return
+        if parsed.scheme in ("", "about", "data"):
+            route.continue_()
+            return
+        route.abort()
 
     context.route("**/*", route_guard)
     context.route_web_socket("**/*", lambda web_socket: web_socket.close())

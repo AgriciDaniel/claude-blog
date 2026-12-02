@@ -578,3 +578,83 @@ def test_reset_iterations_help_matches_the_behaviour(preflight, tmp_path, monkey
     preflight._iteration_check(draft, reset=True)
     assert json.loads(counter.read_text())["runs"] == 0
     assert not (draft / ".iteration-count").exists()
+
+
+def test_guard_context_network_allowlists_schemes_and_local_file_netloc(preflight, tmp_path):
+    root = (tmp_path / "draft").resolve()
+    root.mkdir()
+    hero = root / "hero.png"
+    hero.write_bytes(b"png")
+    outside = (tmp_path / "secret.txt").resolve()
+    outside.write_text("secret", encoding="utf-8")
+
+    decisions: dict[str, str] = {}
+    ws_closed = []
+
+    class FakeReq:
+        def __init__(self, url: str):
+            self.url = url
+
+    class FakeRoute:
+        def __init__(self, url: str):
+            self.request = FakeReq(url)
+
+        def abort(self):
+            decisions[self.request.url] = "aborted"
+
+        def continue_(self):
+            decisions[self.request.url] = "continued"
+
+    class FakeWS:
+        def close(self):
+            ws_closed.append(True)
+
+    class FakeContext:
+        def __init__(self):
+            self.route_cb = None
+            self.ws_cb = None
+
+        def route(self, _pat, cb):
+            self.route_cb = cb
+
+        def route_web_socket(self, _pat, cb):
+            self.ws_cb = cb
+
+    ctx = FakeContext()
+    preflight._guard_context_network(ctx, root)
+    assert ctx.route_cb is not None
+    assert ctx.ws_cb is not None
+    ctx.ws_cb(FakeWS())
+    assert ws_closed == [True]
+
+    hero_uri = hero.as_uri()
+    localhost_hero_uri = hero_uri.replace("file:///", "file://localhost/", 1)
+    remote_host_uri = hero_uri.replace("file:///", "file://attacker.example/", 1)
+    outside_uri = outside.as_uri()
+
+    aborted_urls = [
+        remote_host_uri,
+        outside_uri,
+        "ftp://attacker.example/secret",
+        "http://attacker.example/leak",
+        "https://attacker.example/leak",
+        "chrome-extension://abcdef/script.js",
+        "ws://attacker.example/socket",
+        "blob:https://attacker.example/1234",
+    ]
+    continued_urls = [
+        hero_uri,
+        localhost_hero_uri,
+        "data:image/png;base64,iVBORw0KGgo=",
+        "about:blank",
+        "",
+    ]
+
+    for url in aborted_urls + continued_urls:
+        ctx.route_cb(FakeRoute(url))
+
+    for url in aborted_urls:
+        assert decisions[url] == "aborted", f"expected aborted for {url}, got {decisions[url]}"
+    for url in continued_urls:
+        assert decisions[url] == "continued", f"expected continued for {url}, got {decisions[url]}"
+

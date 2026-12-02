@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -201,6 +202,12 @@ def test_generate_audio_creates_missing_parent_dir_and_preserves_existing_wav(
     audio = _load("skills/blog-audio/scripts/generate_audio.py", "audit_gen_audio")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GOOGLE_AI_API_KEY", "test-audio-key-placeholder")
+    fake_genai = types.ModuleType("google.genai")
+    fake_genai.Client = lambda api_key=None: object()
+    google_pkg = sys.modules.get("google") or types.ModuleType("google")
+    monkeypatch.setitem(sys.modules, "google", google_pkg)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setattr(google_pkg, "genai", fake_genai, raising=False)
     monkeypatch.setattr(audio, "generate_single_speaker", lambda *_a, **_kw: b"\x00\x00" * 1600)
 
     def _fake_mp3(_wav: Path, mp3: Path) -> bool:

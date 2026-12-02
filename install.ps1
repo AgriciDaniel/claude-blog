@@ -12,7 +12,8 @@
 #                           edited file is first copied to
 #                           ~/.claude/claude-blog-backups/<timestamp>/.
 #   -WithPresentation (or --with-presentation)
-#                           Opt-in: also install presentation extras and run
+#                           Opt-in: also install presentation extras (resolved
+#                           from PyPI without hash pinning) and run
 #                           `python -m patchright install chromium` for Gate 3.
 #   CLAUDE_BLOG_SKIP_PIP=1  Skip the optional Python dependency step.
 
@@ -66,7 +67,8 @@ function Assert-ClaudeBlogGitInputs($Repo, $Ref, $Url, $UrlWasSupplied) {
     if ($Ref -notmatch '^[A-Za-z0-9][A-Za-z0-9._/+@-]*$' -or $Ref.Contains('..') -or $Ref.EndsWith('/') -or $Ref.EndsWith('.lock')) {
         throw "CLAUDE_BLOG_REF must be a tag, branch or commit name that does not start with '-': $Ref"
     }
-    if ($Url -match '^-' -or $Url -match '[\x00-\x1f\x7f]' -or $Url -match '::' -or $Url -match '^(http|git)://') {
+    $isAllowedUrl = ($Url -match '^https://\S+$') -or ($Url -match '^[A-Za-z]:[\\/]') -or ($Url -match '^\.\.?[\\/]') -or ($Url -match '^/[^/]')
+    if ($Url -match '^-' -or $Url -match '[\x00-\x1f\x7f]' -or $Url -match '::' -or -not $isAllowedUrl) {
         throw "CLAUDE_BLOG_URL must be an https:// repository URL or local path with no control characters or remote helpers."
     }
 }
@@ -343,6 +345,7 @@ function Main {
                         $retainPipLog = $false
                         if ($script:WithPresentationRequested) {
                             Write-Color White "Installing opt-in presentation extras and Chromium browser..."
+                            Write-Color Yellow "  Note: presentation extras are resolved from PyPI without hash pinning (unlike the default hash-locked install)."
                             $presArgs = @("-m", "pip", "install", "--quiet")
                             if (-not $inVirtualEnvironment) { $presArgs += "--user" }
                             $presArgs += ('"' + $ScriptDir + '[presentation]"')
@@ -442,7 +445,7 @@ foreach ($Argument in @($RemainingArguments | Where-Object { $null -ne $_ })) {
         { $_ -in @("-h", "--help", "-?") } {
             Write-Host "Usage: pwsh -File ./install.ps1 [-ForceAdopt | --force-adopt] [-WithPresentation | --with-presentation] [--help]"
             Write-Host "  -ForceAdopt        Replace installed files edited after install (each is backed up to ~/.claude/claude-blog-backups/<timestamp>/ first)."
-            Write-Host "  -WithPresentation  Opt-in: also install presentation extras and download Chromium via patchright for Gate 3."
+            Write-Host "  -WithPresentation  Opt-in: also install presentation extras (resolved from PyPI without hash pinning) and download Chromium via patchright for Gate 3."
             Write-Host "  CLAUDE_BLOG_SKIP_PIP=1 skips the optional Python dependency step."
             exit 0
         }

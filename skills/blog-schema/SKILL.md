@@ -318,12 +318,12 @@ enter the block as JSON-encoded values.
     { "@type": "Person", ... },
     { "@type": "Organization", ... },
     { "@type": "BreadcrumbList", ... },
-    { "@type": "FAQPage", ... },
     { "@type": "VideoObject", ... },
     { "@type": "ImageObject", ... }
   ]
 }
 </script>
+<!-- FAQPage is omitted from the default @graph example because Google retired FAQ rich results for all sites on 2026-05-07; include it only as optional entity markup for visible Q&A. -->
 ```
 
 **@graph pattern benefits:**
