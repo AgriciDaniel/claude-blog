@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "last_verified": "2026-11-27",
+  "last_verified": "2026-12-02",
   "policy": "Only Google-supported facts in verified[] may inform guidance. Event timing never proves site impact. Product announcements never become ranking factors. Source conflicts remain explicit. Unverified entries are research leads and must never change scoring, gates, or recommendations.",
   "source_watch": [
     {

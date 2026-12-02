@@ -27,7 +27,7 @@ This playbook routes confirmed spam updates to policy checks. It is not a conten
 
 ## Decisions Spam Update Response Playbook Must Record
 
-In `brain/data/google-updates.json` (`last_verified: 2026-11-27`), `ranking-september-2026-spam` is the most recent completed spam rollout (global, all-language, September 24 through October 8, 2026; earliest full post-rollout week comparison October 15), following the earlier `ranking-august-2026-spam` rollout (August 18 through August 21). Neither event identifies target patterns or proves site-level impact. `g-spam-policies`, `g-update-2026-05-15-spam-policies-update-gen-ai-scaled-content`, and `search-docs-back-button-hijacking-faq-2026-11-23` define policy categories. Those sources do not prove a blog has spam issues. The playbook decides whether a policy audit is warranted and whether the recommendation should be no action, quarantine, cleanup planning, or escalation.
+In `brain/data/google-updates.json` (`last_verified: 2026-12-02`), `ranking-september-2026-spam` is the most recent completed spam rollout (global, all-language, September 24 through October 8, 2026; earliest full post-rollout week comparison October 15), following the earlier `ranking-august-2026-spam` rollout (August 18 through August 21). Neither event identifies target patterns or proves site-level impact. `g-spam-policies`, `g-update-2026-05-15-spam-policies-update-gen-ai-scaled-content`, and `search-docs-back-button-hijacking-faq-2026-11-23` define policy categories. Those sources do not prove a blog has spam issues. The playbook decides whether a policy audit is warranted and whether the recommendation should be no action, quarantine, cleanup planning, or escalation.
 
 ## Spam Update Response Playbook Policy Table
 

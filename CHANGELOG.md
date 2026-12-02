@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.4.0] - 2026-11-27
+## [2.4.0] - 2026-12-02
 
 ### Breaking Changes
 
@@ -42,11 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix remaining Windows file I/O bugs (#105): add `os.O_BINARY` and looped bounded `os.read()` across all 15 `os.open()` call sites (preventing PNG `0x1A` Ctrl-Z EOF truncation and CRLF hash corruption), enforce `newline="\n"` and CRLF normalization in `scripts/blog_render.py`, add Windows fallback for `dir_fd` in `skills/blog-chart/scripts/generate_chart_svg.py`, and replace silent 10s `msvcrt.LK_LOCK` fallback in `scripts/blog_preflight.py` with bounded `LK_NBLCK` retry and explicit unlock.
 - Fix offline `scripts/analyze_blog.py` crash when `textstat` cannot download `nltk` `cmudict`, falling back cleanly to the built-in Flesch estimator.
 - Wire `google_auth.execute_with_retries()` into `skills/blog-google/scripts/youtube_search.py` and `indexing_notify.py` (`retry_quota=False` on quota-capped endpoints), and retry transient connection/timeout errors in `request_with_retries()` (guarding non-idempotent POST requests against retrying `ConnectionError` or `ReadTimeout`).
-- Refresh Google currentness ledger (`data/google-updates.json` + `brain/data/google-updates.json`, verified `2026-11-27`) with the November 2026 core update, preannounced December 2026 core update, November 9-11 generative-AI Search logging anomaly, November 24 Ranking Hub / `gen-ai-controls` / `gen-ai-attribution-factuality`, November 23 back-button hijacking FAQ, November 16 Search Analytics API expansion, November 11-12 CDN crawling and traffic attribution docs, October 30 IETF AIPREF shared AI training control, and Google Ads API v26.x.
+- Refresh Google currentness ledger (`data/google-updates.json` + `brain/data/google-updates.json`, verified `2026-11-27`, re-checked against the official feeds `2026-12-02`) with the November 2026 core update, preannounced December 2026 core update, November 9-11 generative-AI Search logging anomaly, November 24 Ranking Hub / `gen-ai-controls` / `gen-ai-attribution-factuality`, November 23 back-button hijacking FAQ, November 16 Search Analytics API expansion, November 11-12 CDN crawling and traffic attribution docs, October 30 IETF AIPREF shared AI training control, and Google Ads API v26.x.
 - Update Gemini TTS preview shutdown dates from `2026-11-17` to Google's extended `2026-12-18` deadline and document `2027-01-01` pricing in `skills/blog-audio/references/models.md`.
 - Align `skills/blog-image/scripts/validate_image_setup.py` and `gemini-models.md` with `gemini-nano-banana-2.1`, update onboarding docs (`docs/INSTALLATION.md`, `docs/TROUBLESHOOTING.md`, `docs/MCP-INTEGRATION.md`, `.mcp.example.json`, `install.sh`, `install.ps1`) for Gate 3 Patchright Chromium setup and direct Gemini API image generation, fix 9 corrupted `|:` markdown table cells, remove internal reference contradictions, and update `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/bug_report.yml`.
 - Stub `google.genai` in `tests/test_audit_v2_4_0_fixes.py` so the audio output-path regression test runs in the `dev` environment CI installs (it failed with `ImportError` because `google-genai` is only in the `presentation` extra).
-- Align `brain/wiki/monitoring/2026 Google Update Timeline.md` and `Spam Update Response Playbook.md` with `brain/data/google-updates.json` (`last_verified: 2026-11-27`), and drop `FAQPage` from the default `@graph` example in `skills/blog-schema/SKILL.md` (FAQ rich results retired 2026-05-07).
+- Align `brain/wiki/monitoring/2026 Google Update Timeline.md` and `Spam Update Response Playbook.md` with `brain/data/google-updates.json` (`last_verified: 2026-12-02`), and drop `FAQPage` from the default `@graph` example in `skills/blog-schema/SKILL.md` (FAQ rich results retired 2026-05-07).
 - Run the `windows-test` CI job on Python 3.13: the newest Windows build of 3.12 is 3.12.10, whose `html.parser` is quadratic on unclosed tags, which made the hostile-markup linearity test take minutes. `.github/SECURITY.md` and `docs/TROUBLESHOOTING.md` now name the safe patch releases (3.11.14+, 3.12.12+, 3.13.6+, any 3.14; on Windows 3.13.6+ or 3.14, since python.org ships no newer 3.11 or 3.12 installers).
 
 ### Removed

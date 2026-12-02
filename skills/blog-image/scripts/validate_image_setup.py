@@ -63,7 +63,7 @@ DIRECT_API_MODELS = {
         "Nano Banana (original) direct API ID, shutdown announced for 2027-03-15"
     ),
 }
-# Matches scripts/generate_hero.py DEFAULT_GEMINI_MODEL (verified 2026-11-27).
+# Matches scripts/generate_hero.py DEFAULT_GEMINI_MODEL (verified 2026-12-02).
 RECOMMENDED_DIRECT_MODEL = "gemini-nano-banana-2.1"
 DEPRECATED_MODEL_REPLACEMENTS = {
     "gemini-2.5-flash-image-preview": (
@@ -89,7 +89,7 @@ RECOMMENDATION = (
     f"models gemini-3.1-flash-image-preview and gemini-3-pro-image-preview, which "
     f"shut down on {PREVIEW_SHUTDOWN.isoformat()}, and no newer release exists "
     "(sources: https://ai.google.dev/gemini-api/docs/models and "
-    "https://ai.google.dev/gemini-api/docs/deprecations, checked 2026-11-27)."
+    "https://ai.google.dev/gemini-api/docs/deprecations, checked 2026-12-02)."
 )
 PLACEHOLDER_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 

@@ -6,7 +6,7 @@ Converts prepared text to speech using Google's Gemini TTS models.
 The default model is flash38 (gemini-3.8-flash-tts). The 3.1 and 2.5 aliases
 retain the generate_content compatibility path but are deprecated: Google's
 deprecations page (https://ai.google.dev/gemini-api/docs/deprecations, checked
-2026-11-27) lists gemini-3.1-flash-tts-preview, gemini-2.5-flash-preview-tts and
+2026-12-02) lists gemini-3.1-flash-tts-preview, gemini-2.5-flash-preview-tts and
 gemini-2.5-pro-preview-tts with a shutdown date of 2026-12-18 (extended from
 2026-11-17). Using one prints a deprecation warning on stderr. The 3.8
 aliases use unary WAV responses from the Interactions API.

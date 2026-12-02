@@ -1,6 +1,6 @@
 # Gemini TTS Models: Dated Facts
 
-Checked 2026-11-27 against Google's pricing, speech-generation and deprecations
+Checked 2026-12-02 against Google's pricing, speech-generation and deprecations
 pages. Re-read those pages before quoting a number, and update this file when
 they change. `SKILL.md` keeps only the consent rules and commands.
 
@@ -28,6 +28,6 @@ published 2027 rates from January 1. It is an estimate, not a billing quote.
 
 `flash`, `flash31`, `pro`, `legacy-flash25` and `legacy-pro25` map to
 `gemini-3.1-flash-tts-preview`, `gemini-2.5-pro-preview-tts` and
-`gemini-2.5-flash-preview-tts`. Google's deprecations page (checked 2026-11-27)
+`gemini-2.5-flash-preview-tts`. Google's deprecations page (checked 2026-12-02)
 lists their shutdown date as 2026-12-18 (extended from 2026-11-17). Do not use
 them for new work.

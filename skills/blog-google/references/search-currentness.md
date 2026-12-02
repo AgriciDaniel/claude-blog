@@ -1,6 +1,6 @@
 # Google Search Currentness Playbook
 
-Verified against Google-owned sources on 2026-11-27. Treat product
+Verified against Google-owned sources on 2026-12-02. Treat product
 announcements as product context, not evidence of a ranking factor. Use
 `data/google-updates.json` for the machine-readable source ledger.
 

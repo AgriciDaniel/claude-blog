@@ -18,7 +18,7 @@ def test_landscape_baseline_is_november_2026_core_update() -> None:
     assert "## November 2026 Baseline" in text
     assert "November 10 to November 24" in text
     assert "December 2026 core update" in text
-    assert "Verified against Google-owned sources on 2026-11-27" in text
+    assert "Verified against Google-owned sources on 2026-12-02" in text
     assert "## Content Update and Pruning Lifecycle" in text
     assert "## September 2026 Baseline" not in text
     assert "## August 2026 Baseline" not in text

@@ -20,7 +20,7 @@ source_urls:
 
 ## 2026 Google Update Timeline Distinct Job
 
-This spoke summarizes confirmed 2026 Google-owned ranking incidents and Search documentation changes aligned with `brain/data/google-updates.json` (`last_verified: 2026-11-27`). It anchors the current update memory for [[Google Algorithm Update Ledger]]. It does not claim a client impact, and it does not convert every Search documentation change into a ranking update.
+This spoke summarizes confirmed 2026 Google-owned ranking incidents and Search documentation changes aligned with `brain/data/google-updates.json` (`last_verified: 2026-12-02`). It anchors the current update memory for [[Google Algorithm Update Ledger]]. It does not claim a client impact, and it does not convert every Search documentation change into a ranking update.
 
 ## Inputs Specific To The 2026 Timeline
 
@@ -58,9 +58,9 @@ The 2026 record separates three lanes: ranking updates, spam enforcement, and Se
 | November core update | Rolled out November 10 to November 24, 2026 | `ranking-november-2026-core`, `g-ranking-history`, `g-status-dashboard` | CONFIRMED event, PENDING OBSERVATION | SEO lead | Earliest complete post-rollout comparison date is December 1, 2026; watch for overlap with the preannounced December core update. |
 | December core update preannouncement | Preannounced November 24, 2026 for scheduled December 2026 release | `ranking-december-2026-core-preannouncement`, `g-status-dashboard` | CONFIRMED event, PENDING OBSERVATION | SEO lead | Pending start; keep impact pending until rollout starts, completes, and one full post-rollout week passes. |
 
-## Current Status Verified 2026-11-27
+## Current Status Verified 2026-12-02
 
-In `brain/data/google-updates.json` (`last_verified: 2026-11-27`), the latest completed ranking event is the November 2026 core update, which rolled out from November 10 to November 24, 2026 (`ranking-november-2026-core`). Per Google's one-week post-rollout rule, December 1, 2026 is the earliest complete comparison date, and event timing never establishes site-level causation. On November 24, 2026 Google also preannounced a December 2026 core update scheduled for release in December 2026 (`ranking-december-2026-core-preannouncement`); it has not started or completed as of the `2026-11-27` verification date, and analysts should avoid mixing November and December comparison windows.
+In `brain/data/google-updates.json` (`last_verified: 2026-12-02`), the latest completed ranking event is the November 2026 core update, which rolled out from November 10 to November 24, 2026 (`ranking-november-2026-core`). Per Google's one-week post-rollout rule, December 1, 2026 is the earliest complete comparison date, and event timing never establishes site-level causation. On November 24, 2026 Google also preannounced a December 2026 core update scheduled for release in December 2026 (`ranking-december-2026-core-preannouncement`); it has not started or completed as of the `2026-11-27` verification date, and analysts should avoid mixing November and December comparison windows.
 
 The September 2026 spam update began September 24 and was marked complete on Google's status dashboard as of October 8, 2026 (`ranking-september-2026-spam`, `g-ranking-history`, `g-status-dashboard`); its earliest post-rollout comparison date was October 15, and it remains a closed window separate from both the August 18-21 spam update (`ranking-august-2026-spam`) and the November core update. Search Console logged a November 9 through November 11, 2026 generative-AI Search impression logging error (`gsc-reporting-anomaly-2026-11-09`) that overlapped the November 10 core update start; like the August 13-17 defect restored on August 21 (`gsc-reporting-anomalies-2026-08-13`), this was a logging defect and not evidence of real traffic loss.
 

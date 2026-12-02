@@ -12,7 +12,7 @@ repository-code: "https://github.com/AgriciDaniel/claude-blog"
 url: "https://claude-blog.md"
 license: MIT
 version: 2.4.0
-date-released: "2026-11-27"
+date-released: "2026-12-02"
 keywords:
   - claude-code
   - blog

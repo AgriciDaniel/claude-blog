@@ -268,7 +268,7 @@ interpret the evidence. No fixed citation form is required. See
 ## September 2025 QRG Key Principle
 
 Google's Quality Rater Guidelines (September 11, 2025 revision) remain the
-latest published QRG checked as of 2026-11-27. That 182-page version renamed "YMYL
+latest published QRG checked as of 2026-12-02. That 182-page version renamed "YMYL
 Society" to "YMYL Government, Civics & Society," added AI Overview evaluation
 examples, and assigned lowest ratings to value-less auto or AI content.
 

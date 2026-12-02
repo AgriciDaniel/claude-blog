@@ -1,6 +1,6 @@
 # Google Search Landscape 2026
 
-Verified against Google-owned sources on 2026-11-27. The machine-readable
+Verified against Google-owned sources on 2026-12-02. The machine-readable
 source of truth is `data/google-updates.json`. This reference contains only
 Google-confirmed events, documented product behavior, and explicit operational
 inferences. It intentionally excludes unsourced market-share, CTR, recovery,
@@ -175,7 +175,7 @@ substantive edit, use only real author profiles, and disclose AI assistance
 where readers would expect to know.
 
 Related Search Central entries, verified from the updates log and the pages
-themselves through 2026-11-27:
+themselves through 2026-12-02:
 
 - 2026-11-24: `gen-ai-controls`
   (https://developers.google.com/search/docs/fundamentals/gen-ai-controls)

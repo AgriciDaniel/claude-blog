@@ -13,7 +13,7 @@ These contributors opened pull requests against `AgriciDaniel/claude-blog` that 
 | **imong8** | [#73](https://github.com/AgriciDaniel/claude-blog/pull/73) | Declared Indonesian (`id`) language profile for the analyzer | `scripts/analyze_blog.py` |
 | **Hi-2025-Be** | [#90](https://github.com/AgriciDaniel/claude-blog/pull/90) | Methodology bonus no longer replaces the originality synthesis floor | `scripts/analyze_blog.py` |
 
-## Upstream pull requests absorbed in v2.4.0 (2026-11-27)
+## Upstream pull requests absorbed in v2.4.0 (2026-12-02)
 
 These community pull requests were absorbed into the v2.4.0 release with security hardening, calibrated readability bands, and lockstep verification:
 
