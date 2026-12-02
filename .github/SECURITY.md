@@ -319,4 +319,6 @@ The repo's `CHANGELOG.md` references the security commits.
    `html.parser` takes quadratic time on long runs of unclosed tags, so a
    hostile draft can stall the delivery gate's document audit
    (`scripts/blog_preflight.py`) for minutes. Use Python 3.11.14+, 3.12.12+,
-   3.13.6+, or any 3.14 release. `requires-python` stays at `>=3.11.5`.
+   3.13.6+, or any 3.14 release. On Windows, python.org has no installers
+   past 3.11.9 and 3.12.10, so use 3.13.6+ or 3.14 there.
+   `requires-python` stays at `>=3.11.5`.

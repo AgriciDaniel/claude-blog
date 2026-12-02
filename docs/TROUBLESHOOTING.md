@@ -473,8 +473,9 @@ draft with many unclosed tags (for example thousands of `<img ` fragments).
 unclosed tags. Newer patch releases fixed it.
 
 **Fix**: upgrade to Python 3.11.14+, 3.12.12+, 3.13.6+, or any 3.14 release
-(`python3 -VV` shows the exact version). The plugin still accepts
-`>=3.11.5`, so the installer does not force this upgrade.
+(`python3 -VV` shows the exact version). On Windows, python.org publishes no
+installers past 3.11.9 and 3.12.10, so install 3.13.6+ or 3.14 there. The
+plugin still accepts `>=3.11.5`, so the installer does not force this upgrade.
 
 ### analyze_blog.py batch mode slow on large directories
 

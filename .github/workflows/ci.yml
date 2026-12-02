@@ -410,14 +410,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.13
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, SHA-pinned
         with:
-          python-version: "3.12"
-          # The runner image caches 3.12.10, whose html.parser is quadratic on
-          # unclosed tags (fixed in 3.12.12); without the latest patch release
-          # the hostile-markup linearity test takes minutes instead of seconds.
-          check-latest: true
+          # Not 3.12: the newest Windows build of 3.12 is 3.12.10 (python.org
+          # ships no Windows installers for security-only releases), and its
+          # html.parser is quadratic on unclosed tags (fixed in 3.12.12 and
+          # 3.13.6), so the hostile-markup linearity test takes minutes there.
+          python-version: "3.13"
 
       - name: Install dev dependencies
         run: |
