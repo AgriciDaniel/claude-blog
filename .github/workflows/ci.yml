@@ -414,6 +414,10 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, SHA-pinned
         with:
           python-version: "3.12"
+          # The runner image caches 3.12.10, whose html.parser is quadratic on
+          # unclosed tags (fixed in 3.12.12); without the latest patch release
+          # the hostile-markup linearity test takes minutes instead of seconds.
+          check-latest: true
 
       - name: Install dev dependencies
         run: |

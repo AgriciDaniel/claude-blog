@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Align `skills/blog-image/scripts/validate_image_setup.py` and `gemini-models.md` with `gemini-nano-banana-2.1`, update onboarding docs (`docs/INSTALLATION.md`, `docs/TROUBLESHOOTING.md`, `docs/MCP-INTEGRATION.md`, `.mcp.example.json`, `install.sh`, `install.ps1`) for Gate 3 Patchright Chromium setup and direct Gemini API image generation, fix 9 corrupted `|:` markdown table cells, remove internal reference contradictions, and update `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/bug_report.yml`.
 - Stub `google.genai` in `tests/test_audit_v2_4_0_fixes.py` so the audio output-path regression test runs in the `dev` environment CI installs (it failed with `ImportError` because `google-genai` is only in the `presentation` extra).
 - Align `brain/wiki/monitoring/2026 Google Update Timeline.md` and `Spam Update Response Playbook.md` with `brain/data/google-updates.json` (`last_verified: 2026-11-27`), and drop `FAQPage` from the default `@graph` example in `skills/blog-schema/SKILL.md` (FAQ rich results retired 2026-05-07).
+- Run the `windows-test` CI job on the latest Python 3.12 patch release (`check-latest: true`): the runner's cached 3.12.10 has the quadratic `html.parser` slowdown on unclosed tags, which made the hostile-markup linearity test take minutes. `.github/SECURITY.md` and `docs/TROUBLESHOOTING.md` now name the safe patch releases (3.11.14+, 3.12.12+, 3.13.6+, any 3.14).
 
 ### Removed
 

@@ -463,6 +463,19 @@ Hugo site uses YAML (`---` delimiters), add to `hugo.toml`:
   `/blog write` with the brief (skips research phase)
 - For analysis, use `analyze_blog.py` directly for faster automated metrics
 
+### Delivery gate document audit hangs on a large draft
+
+**Symptom**: `blog_preflight.py` spends minutes in the document audit on a
+draft with many unclosed tags (for example thousands of `<img ` fragments).
+
+**Cause**: the standard library `html.parser` in Python 3.11.13 and older,
+3.12.11 and older, and 3.13.5 and older takes quadratic time on long runs of
+unclosed tags. Newer patch releases fixed it.
+
+**Fix**: upgrade to Python 3.11.14+, 3.12.12+, 3.13.6+, or any 3.14 release
+(`python3 -VV` shows the exact version). The plugin still accepts
+`>=3.11.5`, so the installer does not force this upgrade.
+
 ### analyze_blog.py batch mode slow on large directories
 
 **Symptom**: `--batch` mode takes a long time on directories with many files.

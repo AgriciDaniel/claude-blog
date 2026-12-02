@@ -314,3 +314,9 @@ The repo's `CHANGELOG.md` references the security commits.
 7. **OAuth scope minimization**: pass `--scopes gsc_readonly,ga4` to
    `google_auth.py --auth` to grant only read-only access. Default
    already excludes write capabilities.
+8. **Run a current Python patch release**: on Python 3.11.13 and older,
+   3.12.11 and older, or 3.13.5 and older, the standard library
+   `html.parser` takes quadratic time on long runs of unclosed tags, so a
+   hostile draft can stall the delivery gate's document audit
+   (`scripts/blog_preflight.py`) for minutes. Use Python 3.11.14+, 3.12.12+,
+   3.13.6+, or any 3.14 release. `requires-python` stays at `>=3.11.5`.
