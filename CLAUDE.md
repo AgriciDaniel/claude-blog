@@ -36,6 +36,7 @@ claude-blog/
   scripts/discourse_research.py      # Discourse brief synthesis from SERP JSON (v1.8.0)
   scripts/generate_hero.py           # Hero image ladder: Banana -> Gemini (--allow-paid) -> stock -> Openverse (v1.9.0)
   scripts/load_untrusted_root.py     # Code-enforced fence helper for BRAND/VOICE/DISCOURSE (v1.8.3)
+  scripts/fakeip_dns.py              # Real-address lookup over DoH when the system resolver returns fake-IP proxy placeholders
   scripts/lint_prose.py              # Fence-aware prose-hygiene linter (v1.8.4; CI-enforced)
   scripts/sync_flow.py               # Pulls FLOW references (stdlib, sandboxed)
   scripts/ai_citation_score.py       # AI citation readiness heuristic, 0-100
@@ -50,7 +51,7 @@ claude-blog/
   scripts/check_google_currentness.py # Google update ledger vs official feeds
   scripts/sync_google_updates.py     # Google update ledger sync into the Blog Brain
   scripts/installer_ownership.py     # Shared Unix installer ownership engine
-  # 23 scripts/*.py in total: `ls scripts/*.py | wc -l`
+  # 24 scripts/*.py in total: `ls scripts/*.py | wc -l`
   skills/                            # 32 skill directories (1 orchestrator + 31 sub-skills)
     blog/SKILL.md                   # Main orchestrator, routing, scoring
       references/                   # 22 on-demand knowledge files (5 in v1.8.0, 1 in v1.9.0)

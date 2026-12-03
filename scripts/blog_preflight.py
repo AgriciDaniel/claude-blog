@@ -51,6 +51,7 @@ from typing import Any, Optional
 # The sibling module must load under `python3 -I` too, which drops the script
 # directory from sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fakeip_dns  # noqa: E402  Resolves real addresses behind a fake-IP DNS proxy.
 try:  # Optional: evidence and --project-root need the Blog Studio inspector module.
     from blog_studio_status import anchored_draft as _anchored_draft
     from blog_studio_status import capture_inputs, capture_outputs, engine_identity
@@ -648,7 +649,7 @@ def _resolve_public_http_url(url: str) -> tuple[bool, str | None, str | None, in
         # urlparse defers port validation: "http://x:abc/" raises only here.
         return False, f"URL port invalid: {e}", None, None, []
     try:
-        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+        infos = fakeip_dns.translate(host, socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP))
     except socket.gaierror as e:
         return False, f"DNS resolution failed: {e}", None, None, []
     except OSError as e:
@@ -732,6 +733,11 @@ def _well_formed_http_url(url: str) -> tuple[bool, str | None]:
 
 OPENVERSE_PROBE_URL = "https://api.openverse.org/v1/images/?q=landscape&page_size=1"
 OPENVERSE_PROBE_TIMEOUT = 3.0
+# Behind a fake-IP DNS proxy (see fakeip_dns.py) the probe first looks up the
+# real address over DNS-over-HTTPS and then connects through the proxy: two
+# proxied TLS handshakes, about 5 s on a typical proxied link. The default
+# budget then gives this one.
+OPENVERSE_PROBE_TIMEOUT_FAKE_IP = 12.0
 STOCK_KEYS = ("UNSPLASH_ACCESS_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY")
 GEMINI_KEYS = ("GOOGLE_AI_API_KEY", "GEMINI_API_KEY")
 NO_HERO_PATH_MESSAGE = (
@@ -771,23 +777,47 @@ def _openverse_probe_once(url: str, timeout: float) -> bool:
         conn.close()
 
 
-def _openverse_reachable(url: str = OPENVERSE_PROBE_URL, timeout: float = OPENVERSE_PROBE_TIMEOUT) -> bool:
-    """Return whether the Openverse API answers within ``timeout`` seconds in total.
+def _answers_with_fake_ip(url: str) -> bool:
+    """True when the system resolver answers the URL's host with a fake-IP placeholder."""
+    host = urllib.parse.urlparse(url).hostname
+    if not host:
+        return False
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return False
+    return any(info[4] and fakeip_dns.is_fake_ip(info[4][0]) for info in infos)
+
+
+def _openverse_reachable(url: str = OPENVERSE_PROBE_URL, timeout: float | None = None) -> bool:
+    """Return whether the Openverse API answers within the probe budget in total.
 
     DNS, connect, TLS and the response all run in a daemon thread that is
-    abandoned at the deadline. Tests monkeypatch this function.
+    abandoned at the deadline. An explicit ``timeout`` is a hard bound. The
+    default budget is OPENVERSE_PROBE_TIMEOUT, extended to
+    OPENVERSE_PROBE_TIMEOUT_FAKE_IP once the probe sees a fake-IP DNS answer.
+    Tests monkeypatch this function.
     """
+    strict = timeout is not None
+    budget = timeout if strict else OPENVERSE_PROBE_TIMEOUT
+    extended = budget if strict else max(budget, OPENVERSE_PROBE_TIMEOUT_FAKE_IP)
     outcome: list[bool] = []
+    behind_fake_ip = threading.Event()
 
     def probe() -> None:
         try:
-            outcome.append(_openverse_probe_once(url, timeout))
+            if not strict and _answers_with_fake_ip(url):
+                behind_fake_ip.set()
+            per_operation = extended if behind_fake_ip.is_set() else budget
+            outcome.append(_openverse_probe_once(url, per_operation))
         except Exception:
             outcome.append(False)
 
     worker = threading.Thread(target=probe, name="openverse-probe", daemon=True)
     worker.start()
-    worker.join(timeout)
+    worker.join(budget)
+    if not outcome and behind_fake_ip.is_set():
+        worker.join(extended - budget)
     return bool(outcome) and outcome[0]
 
 
