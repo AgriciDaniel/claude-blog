@@ -229,7 +229,10 @@ def test_interrupted_save_removes_the_empty_placeholder(runtime):
     assert not auth.state_file.exists()
 
 
-def test_launch_uses_private_profile_and_never_accepts_downloads(runtime):
+def test_launch_uses_private_profile_and_never_accepts_downloads(runtime, monkeypatch):
+    # The Chrome case; test_notebooklm_browser_choice.py covers the platforms
+    # that get Patchright's bundled Chromium instead.
+    monkeypatch.setenv("CLAUDE_BLOG_NOTEBOOKLM_BROWSER", "chrome")
     seen = {}
 
     class Chromium:

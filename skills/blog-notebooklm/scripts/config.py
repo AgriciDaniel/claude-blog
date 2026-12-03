@@ -117,6 +117,26 @@ if os.environ.get('PATCHRIGHT_NO_SANDBOX') == '1':
 
 USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
 
+# Which browser Patchright drives. Real Google Chrome is preferred for its
+# fingerprint, but Google publishes Chrome for Windows, macOS and Linux x86-64
+# only; on Linux ARM (Raspberry Pi, ARM servers) `patchright install chrome`
+# has nothing to install, so the skill uses Patchright's bundled Chromium.
+# CLAUDE_BLOG_NOTEBOOKLM_BROWSER=chrome|chromium overrides the choice.
+BROWSER_ENV = 'CLAUDE_BLOG_NOTEBOOKLM_BROWSER'
+_NO_CHROME_LINUX_MACHINES = frozenset({'aarch64', 'arm64', 'armv7l', 'armv8l'})
+
+
+def browser_choice() -> str:
+    """'chrome' or 'chromium': the browser setup installs and the launcher drives."""
+    override = os.environ.get(BROWSER_ENV, '').strip().lower()
+    if override in ('chrome', 'chromium'):
+        return override
+    import platform
+
+    if sys.platform.startswith('linux') and platform.machine().lower() in _NO_CHROME_LINUX_MACHINES:
+        return 'chromium'
+    return 'chrome'
+
 # Timeouts
 LOGIN_TIMEOUT_MINUTES = 10
 QUERY_TIMEOUT_SECONDS = 120
