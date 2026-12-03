@@ -35,18 +35,39 @@ user-level installs (PEP 668: Debian 12 and later, Ubuntu 23.04 and later,
 Homebrew Python):
 
 ```bash
-python3 scripts/core_runtime.py setup   # venv, requirements.lock, the presentation extra, Patchright Chromium, NLTK cmudict
-python3 scripts/core_runtime.py check   # readiness report, changes nothing
+python3 scripts/core_runtime.py setup   # venv, requirements.lock (hash-locked), NLTK cmudict (digest-checked)
+python3 scripts/core_runtime.py check   # feature report, changes nothing
 ```
+
+By default `setup` installs only hash-checked inputs: `requirements.lock` with
+`--require-hashes`, and the NLTK `cmudict` corpus that textstat needs, checked
+against the SHA-256 digest published in NLTK's data index. That covers
+analysis and readability scoring.
+
+Rendering (`blog_render.py`), the Gate 3 visual check and hero images need the
+`presentation` extra and Patchright Chromium. They are opt-in, as with
+`install.sh --with-presentation`:
+
+```bash
+python3 scripts/core_runtime.py setup --with-presentation
+```
+
+The presentation extra is resolved from PyPI without hash pinning (unlike the
+default hash-locked install), and setup prints a note saying so. `check` lists
+every feature with `available` and `installed_by`; features marked
+`setup --with-presentation (not hash-pinned)` stay unavailable until you opt
+in. `ready` covers the hash-locked features and `presentation_ready` the
+opt-in ones.
 
 The runtime lives in `$CLAUDE_BLOG_RUNTIME_DIR/core/.venv` when that variable
 is set, otherwise in `${XDG_DATA_HOME:-~/.local/share}/claude-blog/core/.venv`.
 Once it exists, each of those helpers re-executes itself inside it when started
 with an interpreter that is not a venv, so every documented
-`python3 "$BLOG_SCRIPT_DIR/<helper>.py"` command keeps working unchanged.
-`CLAUDE_BLOG_CORE_REEXEC=0` turns that off. The NLTK `cmudict` corpus that
-textstat needs is fetched by setup and checked against the SHA-256 digest
-published in NLTK's data index.
+`python3 "$BLOG_SCRIPT_DIR/<helper>.py"` command keeps working unchanged. On
+Windows the helper runs the runtime interpreter as a child process and exits
+with its exit code. `CLAUDE_BLOG_CORE_REEXEC=0` turns re-execution off. Each
+install step setup runs is stopped after 900 seconds and each `check` probe
+after 60 seconds, with an error naming the step.
 
 ---
 
@@ -169,6 +190,10 @@ python3 -m patchright install chromium
 pip install markdown Pillow patchright weasyprint
 python3 -m patchright install chromium
 ```
+
+On an externally managed Python (PEP 668), use
+`python3 scripts/core_runtime.py setup --with-presentation` instead; see
+[Core runtime](#core-runtime).
 
 Note: `blog-notebooklm` uses `patchright install chrome` (real Chrome) via its
 own setup script, whereas Gate 3 visual verification uses `patchright install

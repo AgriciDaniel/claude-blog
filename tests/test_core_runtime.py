@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import json
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -57,14 +59,46 @@ def system_interpreter(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "flags", SimpleNamespace(no_site=0))
     calls: list = []
     monkeypatch.setattr(core_runtime.os, "execv", lambda path, argv: calls.append((path, argv)))
+
+    def fake_run(argv, **kwargs):
+        calls.append(("subprocess.run", argv, kwargs))
+        return subprocess.CompletedProcess(argv, 3)
+
+    monkeypatch.setattr(core_runtime.subprocess, "run", fake_run)
     return calls
+
+
+def _pin_runtime(monkeypatch, python: Path) -> None:
+    """Fix the runtime path and venv test, so os.name can change for one call.
+
+    pathlib picks its flavour from os.name, so nothing inside the call may
+    build a Path from a string while os.name is switched.
+    """
+    monkeypatch.setattr(core_runtime, "venv_python", lambda: python)
+    monkeypatch.setattr(core_runtime, "_running_in_a_venv", lambda: False)
 
 
 def test_reexec_outside_a_venv(monkeypatch, tmp_path, system_interpreter):
     python = _fake_runtime(monkeypatch, tmp_path / "rt")
     monkeypatch.setattr(sys, "orig_argv", ["python3", "-E", "script.py", "--flag"])
-    core_runtime.reexec_in_core_venv()
+    _pin_runtime(monkeypatch, python)
+    with monkeypatch.context() as m:
+        m.setattr(core_runtime.os, "name", "posix")
+        core_runtime.reexec_in_core_venv()
     assert system_interpreter == [(str(python), [str(python), "-E", "script.py", "--flag"])]
+
+
+def test_reexec_on_windows_runs_a_child_and_exits_with_its_code(monkeypatch, tmp_path, system_interpreter):
+    """os.execv on Windows would end this process before the child finishes."""
+    python = _fake_runtime(monkeypatch, tmp_path / "rt")
+    monkeypatch.setattr(sys, "orig_argv", ["python3", "-E", "script.py", "--flag"])
+    _pin_runtime(monkeypatch, python)
+    with monkeypatch.context() as m:
+        m.setattr(core_runtime.os, "name", "nt")
+        with pytest.raises(SystemExit) as exited:
+            core_runtime.reexec_in_core_venv()
+    assert exited.value.code == 3
+    assert system_interpreter == [("subprocess.run", [str(python), "-E", "script.py", "--flag"], {})]
 
 
 def test_no_reexec_inside_a_venv(monkeypatch, tmp_path, system_interpreter):
@@ -173,3 +207,159 @@ def test_every_script_that_needs_packages_reexecs_before_importing():
     assert "blog_preflight" in needs_hook and "analyze_blog" in needs_hook, needs_hook
     missing = [name for name in needs_hook if not _starts_with_reexec_hook(trees[name])]
     assert not missing, f"scripts that import packages without the core runtime hook first: {missing}"
+
+
+# Setup: hash-locked by default, presentation extra only on request.
+
+
+@pytest.fixture
+def recorded_setup(monkeypatch, tmp_path):
+    """setup() with every command recorded instead of run."""
+    monkeypatch.setenv(core_runtime.RUNTIME_DIR_ENV, str(tmp_path))
+    python = core_runtime.venv_python()
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    commands: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(core_runtime, "_run", lambda cmd, stage: commands.append((stage, cmd)))
+    monkeypatch.setattr(core_runtime, "_cmudict_present", lambda python: True)
+    monkeypatch.setattr(core_runtime, "check", lambda: {"ready": True, "presentation_ready": False})
+    return commands
+
+
+def test_setup_installs_only_hash_locked_inputs_by_default(recorded_setup, capsys):
+    report = core_runtime.setup()
+    assert len(recorded_setup) == 1
+    stage, cmd = recorded_setup[0]
+    assert "--require-hashes" in cmd and cmd[-1].endswith("requirements.lock")
+    assert report["presentation_requested"] is False
+    assert "hash pinning" not in capsys.readouterr().err
+
+
+def test_setup_with_presentation_installs_the_extra_and_says_it_is_not_hash_pinned(recorded_setup, capsys):
+    report = core_runtime.setup(with_presentation=True)
+    stages = [stage for stage, _ in recorded_setup]
+    assert stages[0] == "core dependencies (requirements.lock)"
+    assert "presentation dependencies (not hash-pinned)" in stages
+    assert any(cmd[-3:] == ["patchright", "install", "chromium"] for _, cmd in recorded_setup)
+    assert report["presentation_requested"] is True
+    assert core_runtime.PRESENTATION_NOTE in capsys.readouterr().err
+
+
+def test_cli_flag_name_matches_the_installers(monkeypatch):
+    seen = []
+    monkeypatch.setattr(core_runtime, "setup", lambda with_presentation=False: seen.append(with_presentation) or {
+        "ready": True, "presentation_ready": with_presentation,
+    })
+    assert core_runtime.main(["setup"]) == 0
+    assert core_runtime.main(["setup", "--with-presentation"]) == 0
+    assert seen == [False, True]
+    install_sh = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert f"{core_runtime.PRESENTATION_FLAG})" in install_sh
+
+
+def test_setup_with_presentation_fails_when_the_extra_is_still_missing(monkeypatch):
+    monkeypatch.setattr(core_runtime, "setup", lambda with_presentation=False: {
+        "ready": True, "presentation_ready": False,
+    })
+    assert core_runtime.main(["setup", "--with-presentation"]) == 1
+
+
+# Check: every feature reported, opt-in features marked.
+
+
+def _runtime_with_modules(monkeypatch, tmp_path, modules: dict[str, bool], cmudict: bool = True) -> list:
+    monkeypatch.setenv(core_runtime.RUNTIME_DIR_ENV, str(tmp_path))
+    python = core_runtime.venv_python()
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    monkeypatch.setattr(core_runtime, "_probe_modules", lambda python: modules)
+    monkeypatch.setattr(core_runtime, "_cmudict_present", lambda python: cmudict)
+    chromium_probes: list = []
+    monkeypatch.setattr(core_runtime, "_probe_chromium", lambda python: chromium_probes.append(python) or True)
+    return chromium_probes
+
+
+def test_check_reports_presentation_features_as_needing_the_opt_in(monkeypatch, tmp_path):
+    chromium_probes = _runtime_with_modules(monkeypatch, tmp_path, {"textstat": True, "bs4": True})
+    report = core_runtime.check()
+    assert report["ready"] is True
+    assert report["presentation_ready"] is False
+    features = report["features"]
+    assert features["analyze (textstat, BeautifulSoup)"] == {"available": True, "installed_by": "setup"}
+    assert features[core_runtime.CMUDICT_FEATURE]["available"] is True
+    for name in [*core_runtime.PRESENTATION_FEATURE_MODULES, core_runtime.CHROMIUM_FEATURE]:
+        assert features[name] == {"available": False, "installed_by": "setup --with-presentation (not hash-pinned)"}
+    assert chromium_probes == []  # no Patchright, no browser probe
+    [hint] = report["hints"]
+    assert "--with-presentation" in hint and "without hash pinning" in hint
+
+
+def test_check_with_everything_installed(monkeypatch, tmp_path):
+    modules = {m: True for group in (core_runtime.CORE_FEATURE_MODULES, core_runtime.PRESENTATION_FEATURE_MODULES)
+               for mods in group.values() for m in mods}
+    _runtime_with_modules(monkeypatch, tmp_path, modules)
+    report = core_runtime.check()
+    assert report["ready"] is True and report["presentation_ready"] is True
+    assert all(feature["available"] for feature in report["features"].values())
+    assert "hints" not in report
+
+
+def test_check_without_a_runtime(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv(core_runtime.RUNTIME_DIR_ENV, str(tmp_path))
+    assert core_runtime.main(["check"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] is False and report["presentation_ready"] is False
+    assert not any(feature["available"] for feature in report["features"].values())
+    assert report["hints"][0] == f"Run: {core_runtime.SETUP_COMMAND}"
+
+
+# Timeouts: no command setup or check runs can block forever.
+
+
+def _hang(cmd, **kwargs):
+    raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+
+def test_install_command_timeout_is_a_clear_error(monkeypatch):
+    seen = []
+    monkeypatch.setattr(core_runtime.subprocess, "run", lambda cmd, **kw: seen.append(kw["timeout"]) or _hang(cmd, **kw))
+    with pytest.raises(RuntimeError, match=r"Patchright Chromium download did not finish within 900 seconds"):
+        core_runtime._run(["python", "-m", "patchright", "install", "chromium"], "Patchright Chromium download")
+    assert seen == [core_runtime.INSTALL_TIMEOUT_SECONDS]
+
+
+def test_a_real_hung_command_is_stopped():
+    with pytest.raises(RuntimeError, match=r"sleeper did not finish within 1 seconds"):
+        core_runtime._subprocess([sys.executable, "-c", "import time; time.sleep(30)"], "sleeper", 1)
+
+
+def test_check_probe_timeout_is_a_clear_error(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv(core_runtime.RUNTIME_DIR_ENV, str(tmp_path))
+    python = core_runtime.venv_python()
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    seen = []
+    monkeypatch.setattr(core_runtime.subprocess, "run", lambda cmd, **kw: seen.append(kw["timeout"]) or _hang(cmd, **kw))
+    assert core_runtime.main(["check"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["error"] == "module probe did not finish within 60 seconds and was stopped"
+    assert seen == [core_runtime.PROBE_TIMEOUT_SECONDS]
+
+
+def test_every_subprocess_call_has_a_timeout():
+    """Only the Windows re-exec is unbounded: that child is the script itself, as with os.execv."""
+    tree = ast.parse((ROOT / "scripts" / "core_runtime.py").read_text(encoding="utf-8"))
+    unbounded = []
+    for func in ast.walk(tree):
+        if not isinstance(func, ast.FunctionDef):
+            continue
+        for node in ast.walk(func):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "subprocess"
+                and not any(kw.arg == "timeout" for kw in node.keywords)
+            ):
+                unbounded.append(func.name)
+    assert unbounded == ["reexec_in_core_venv"]

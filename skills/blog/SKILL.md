@@ -36,14 +36,15 @@ single-quoted argument, writing an embedded `'` as `'\''`, or through a
 text inside double quotes, and always quote URL placeholders. Examples in this
 suite use `'<placeholder>'` for these arguments.
 
-**Core runtime (all sub-skills).** Core helpers run as `python3 "<scripts>/<helper>.py"`
-and move themselves into the isolated core runtime when it is installed. If a
-helper fails with `ModuleNotFoundError` (textstat, bs4, patchright, weasyprint,
-markdown, PIL, google.genai) or a missing NLTK `cmudict`, set
-`BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"`, run
-`python3 "$BLOG_SCRIPT_DIR/core_runtime.py" setup` once, report its JSON, and retry.
-`core_runtime.py check` reports readiness without changing anything.
-Never install these packages with `pip install --user` or `--break-system-packages`.
+**Core runtime (all sub-skills).** Core helpers move into the isolated core
+runtime when it is installed. If one fails with `ModuleNotFoundError` or a missing
+NLTK `cmudict`, set
+`BLOG_SCRIPT_DIR="${CLAUDE_BLOG_SCRIPTS_DIR:-${CLAUDE_SKILL_DIR}/../../scripts}"`,
+run `python3 "$BLOG_SCRIPT_DIR/core_runtime.py" setup` (hash-locked), report its
+JSON, and retry. Features it lists as `installed_by` `setup --with-presentation`
+(rendering, Gate 3, hero images) come from PyPI without hash pinning: ask the user
+first and add that flag only if they agree. Never use `pip install --user` or
+`--break-system-packages`.
 
 Full-lifecycle blog management: strategy, briefs, outlines, writing, analysis,
 optimization, schema generation, repurposing, and editorial planning. Use
