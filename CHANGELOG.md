@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Isolated core runtime for PEP 668 systems (`scripts/core_runtime.py`)**: on systems whose Python refuses user-level installs (Debian 12 and later, Ubuntu 23.04 and later, Homebrew Python), `python3 scripts/core_runtime.py setup` builds a venv from `requirements.lock` with `--require-hashes` and fetches NLTK's `cmudict`, checked against the SHA-256 digest NLTK publishes. `setup --with-presentation` opts in to the `presentation` extra (resolved from PyPI without hash pinning, as with `install.sh --with-presentation`) and Patchright Chromium for rendering, the Gate 3 visual check and hero images. `check` reports every feature with `available` and `installed_by`, plus `ready` (hash-locked features) and `presentation_ready` (opt-in features). Install steps stop after 900 seconds and `check` probes after 60 seconds, with an error naming the step. The eight core scripts that need third-party packages re-execute themselves in the runtime when started with an interpreter that is not a venv (`os.execv` on POSIX; on Windows a child process whose exit code the script exits with), so every documented `python3 "$BLOG_SCRIPT_DIR/<helper>.py"` command works unchanged. `CLAUDE_BLOG_CORE_REEXEC=0` turns that off. `tests/test_core_runtime.py` derives from the scripts' imports which ones need the hook.
+
 ## [2.4.0] - 2026-12-02
 
 ### Breaking Changes

@@ -10,6 +10,10 @@ import pytest
 # Add scripts directory to path so we can import analyze_blog
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
+# Scripts the tests start must run on the interpreter the test chose, whether
+# or not this machine has a core runtime installed (see scripts/core_runtime.py).
+os.environ["CLAUDE_BLOG_CORE_REEXEC"] = "0"
+
 # Browser-gated tests (rendered-DOM, WebSocket and service-worker checks) skip
 # locally when no matching Chromium is installed, so a plain `pytest` never
 # downloads a browser. CI installs the browser and sets this variable to "1";

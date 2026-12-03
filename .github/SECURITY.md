@@ -237,6 +237,15 @@ intent, not negligence.
 - All four pip manifests have lock files with sha256 hashes for every
   transitive dep (`requirements.lock` files alongside each
   `requirements.txt`).
+- The core runtime (`python3 scripts/core_runtime.py setup`) installs only
+  `requirements.lock` with `--require-hashes` into its own venv and checks
+  NLTK's `cmudict` download against the SHA-256 digest NLTK publishes. The
+  `presentation` extra and Patchright Chromium are opt-in
+  (`setup --with-presentation`, like `install.sh --with-presentation` and
+  `install.ps1 -WithPresentation`) because the extra is resolved from PyPI
+  without hash pinning; setup prints that note, and the `blog` orchestrator
+  asks the user before adding the flag. Every install step is stopped after
+  900 seconds, so a hung index or download cannot block setup.
 - GitHub Actions are SHA-pinned (mutable tag risk closed).
 - OAuth flow uses CSRF state token validation.
 
