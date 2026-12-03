@@ -92,26 +92,29 @@ class SkillEnvironment:
                 self.write_dependency_stamp()
                 print("✅ Dependencies installed")
 
-                # Install Chrome for Patchright (not Chromium!)
-                # Using real Chrome ensures cross-platform reliability and consistent browser fingerprinting
+                # Install the browser Patchright drives: real Chrome for its
+                # fingerprint where Google ships it, bundled Chromium on Linux ARM
+                # (see config.browser_choice).
                 # See: https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-python#anti-detection
-                print("🌐 Installing Google Chrome for Patchright...")
+                from config import browser_choice
+
+                browser = browser_choice()
+                print(f"🌐 Installing {'Google Chrome' if browser == 'chrome' else 'Chromium'} for Patchright...")
                 try:
                     subprocess.run(
-                        [str(self.venv_python), "-m", "patchright", "install", "chrome"],
+                        [str(self.venv_python), "-m", "patchright", "install", browser],
                         check=True,
                         capture_output=True,
                         text=True,
                         timeout=PIP_TIMEOUT_SECONDS,
                     )
-                    print("✅ Chrome installed")
+                    print(f"✅ {browser} installed")
                 except subprocess.TimeoutExpired:
-                    print(f"⚠️ Warning: Chrome install did not finish within {PIP_TIMEOUT_SECONDS} seconds")
-                    print("   You may need to run manually: python3 -m patchright install chrome")
+                    print(f"⚠️ Warning: {browser} install did not finish within {PIP_TIMEOUT_SECONDS} seconds")
+                    print(f"   You may need to run manually: python3 -m patchright install {browser}")
                 except subprocess.CalledProcessError as e:
-                    print(f"⚠️ Warning: Failed to install Chrome: {e}")
-                    print("   You may need to run manually: python3 -m patchright install chrome")
-                    print("   Chrome is required (not Chromium) for reliability!")
+                    print(f"⚠️ Warning: Failed to install {browser}: {e}")
+                    print(f"   You may need to run manually: python3 -m patchright install {browser}")
 
                 return True
             except subprocess.TimeoutExpired:

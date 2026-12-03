@@ -178,3 +178,10 @@ A: Yes, use `auth_manager.py reauth` to switch between accounts.
 A: It's an anti-detection fork of Playwright. Uses Chrome, not Chromium,
 for better fingerprint consistency. Required because Google actively blocks
 standard Playwright automation.
+
+**Q: Which browser runs on Linux ARM (Raspberry Pi, ARM servers)?**
+A: Google publishes no Chrome build for Linux ARM, so there setup installs and
+the skill drives Patchright's bundled Chromium. Google may treat Chromium's
+sign-in more strictly than Chrome's; if login is refused, that is the cause.
+`CLAUDE_BLOG_NOTEBOOKLM_BROWSER=chrome` or `=chromium` overrides the choice on
+any platform.

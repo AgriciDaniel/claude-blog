@@ -11,7 +11,7 @@ from typing import Optional, List
 
 from config import (
     BROWSER_PROFILE_DIR, STATE_FILE, BROWSER_ARGS, USER_AGENT,
-    ensure_private_dir, fail_missing_dependency,
+    browser_choice, ensure_private_dir, fail_missing_dependency,
 )
 
 try:
@@ -69,9 +69,12 @@ class BrowserFactory:
         # Launch persistent context. accept_downloads=False: this skill never
         # downloads files, so a page-triggered download must not be saved.
         # Dialogs are never auto-accepted (Playwright dismisses them by default).
+        # Real Chrome where Google ships it; Patchright's bundled Chromium
+        # elsewhere (see config.browser_choice).
+        channel = {"channel": "chrome"} if browser_choice() == "chrome" else {}
         context = playwright.chromium.launch_persistent_context(
             user_data_dir=user_data_dir,
-            channel="chrome",  # Use real Chrome
+            **channel,
             headless=headless,
             accept_downloads=False,
             no_viewport=True,

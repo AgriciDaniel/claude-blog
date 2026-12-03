@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Fix NotebookLM on Linux ARM: Google publishes no Chrome build there, so `patchright install chrome` installed nothing and every launch with the Chrome channel failed. `config.browser_choice()` in `skills/blog-notebooklm/scripts/config.py` picks Patchright's bundled Chromium on Linux ARM and Chrome everywhere else, and `CLAUDE_BLOG_NOTEBOOKLM_BROWSER=chrome|chromium` overrides it; `setup_environment.py` installs the chosen browser and `browser_utils.py` passes the Chrome channel only for Chrome. Covered by `tests/test_notebooklm_browser_choice.py`.
+
 ## [2.4.0] - 2026-12-02
 
 ### Breaking Changes
