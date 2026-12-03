@@ -8,9 +8,12 @@ DNS-over-HTTPS query, so no test touches the network.
 from __future__ import annotations
 
 import ast
+import http.server
 import importlib.util
+import json
 import socket
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -89,6 +92,72 @@ def test_translation_can_be_turned_off(monkeypatch, doh):
     assert fakeip_dns.translate("example.com", results) == results
 
 
+# --- DNS-over-HTTPS endpoints -------------------------------------------------
+
+
+def test_default_resolver_is_cloudflare_alone():
+    assert fakeip_dns.doh_urls() == ("https://1.1.1.1/dns-query",)
+
+
+def test_other_resolvers_are_opt_in_and_must_be_https_ip_literals(monkeypatch):
+    monkeypatch.setenv(
+        fakeip_dns.DOH_ENV,
+        "https://192.0.2.53/dns-query, http://192.0.2.54/dns-query, https://dns.example/dns-query",
+    )
+    assert fakeip_dns.doh_urls() == ("https://192.0.2.53/dns-query",)
+
+
+class _DohStub(http.server.BaseHTTPRequestHandler):
+    """Loopback DoH JSON endpoint: /dns-query answers, /redirect sends a 302 to it."""
+
+    hits: list[str] = []
+
+    def do_GET(self):  # noqa: N802 - http.server API
+        type(self).hits.append(self.path.split("?", 1)[0])
+        if self.path.startswith("/redirect"):
+            self.send_response(302)
+            self.send_header("Location", "/dns-query?" + self.path.split("?", 1)[1])
+            self.end_headers()
+            return
+        body = json.dumps({"Status": 0, "Answer": [{"type": 1, "TTL": 60, "data": "104.20.23.154"}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/dns-json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def doh_stub(monkeypatch):
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("no_proxy", "*")
+    _DohStub.hits = []
+    server = http.server.HTTPServer(("127.0.0.1", 0), _DohStub)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", _DohStub.hits
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_query_endpoint_reads_a_direct_answer(doh_stub):
+    base, hits = doh_stub
+    assert fakeip_dns._query_endpoint(f"{base}/dns-query", "example.com", 1) == (60, ("104.20.23.154",))
+    assert hits == ["/dns-query"]
+
+
+def test_query_endpoint_does_not_follow_redirects(doh_stub):
+    base, hits = doh_stub
+    assert fakeip_dns._query_endpoint(f"{base}/redirect", "example.com", 1) is None
+    assert hits == ["/redirect"]
+
+
 # --- Gate 5 link checks (blog_preflight) ------------------------------------
 
 
@@ -134,6 +203,8 @@ def test_hero_refuses_placeholder_backed_by_private_address(fake_system_dns, doh
 
 
 def _load_nlp_analyze():
+    # nlp_analyze exits at import time without requests; skip instead.
+    pytest.importorskip("requests")
     scripts = ROOT / "skills" / "blog-google" / "scripts"
     sys.path.insert(0, str(scripts))
     spec = importlib.util.spec_from_file_location("nlp_analyze_under_test", scripts / "nlp_analyze.py")

@@ -381,10 +381,12 @@ endpoints were unreachable.
 
 **Fix**: run `python3 scripts/fakeip_dns.py example.com` to see the system
 answer and the real addresses. Set `FAKEIP_RANGES` (comma-separated CIDRs, or
-`off`) for another placeholder range, and `FAKEIP_DOH_URLS` (comma-separated
-`https` DNS JSON endpoints on IP literals; default
-`https://1.1.1.1/dns-query,https://223.5.5.5/resolve`) when those endpoints are
-blocked. A real address that is not public is refused exactly as before.
+`off`) for another placeholder range. The only default DNS-over-HTTPS endpoint
+is Cloudflare's `https://1.1.1.1/dns-query`; when it is blocked, list the
+resolvers you choose in `FAKEIP_DOH_URLS` (comma-separated `https` DNS JSON
+endpoints on IP literals, tried in order). No other resolver is ever used
+unless you list it, and an endpoint that answers with a redirect counts as no
+answer. A real address that is not public is refused exactly as before.
 
 Behind such a proxy each new connection crosses the proxy and the real
 address costs a DNS-over-HTTPS lookup first, together about 5 seconds. Gate 1

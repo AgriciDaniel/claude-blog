@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Add trust boundary `T14` to `.github/SECURITY.md` for the DNS-over-HTTPS answers that replace fake-IP DNS placeholders (`scripts/fakeip_dns.py`). The only default resolver is `https://1.1.1.1/dns-query`; any other is opt-in through `FAKEIP_DOH_URLS`, must be an `https` URL on an IP literal, and a redirect from it counts as no answer.
+
 ### Fixed
 
-- Link checks (Gate 5), the hero fetcher and the blog-google NLP page fetch work behind fake-IP DNS proxies (mihomo, Clash, sing-box, Surge). Those answer every hostname with a placeholder from 198.18.0.0/15, which the public-address checks refused. `scripts/fakeip_dns.py`, with an identical copy in `skills/blog-google/scripts/`, replaces placeholders with the host's real addresses, looked up over DNS-over-HTTPS; the checks and the pinned connections then use real addresses. A non-public real address is still refused, and a lookup fails closed when no endpoint answers. `FAKEIP_RANGES` and `FAKEIP_DOH_URLS` configure it; without such a proxy nothing changes. A test fails when a resolver call bypasses the translation.
+- Link checks (Gate 5), the hero fetcher and the blog-google NLP page fetch work behind fake-IP DNS proxies (mihomo, Clash, sing-box, Surge). Those answer every hostname with a placeholder from 198.18.0.0/15, which the public-address checks refused. `scripts/fakeip_dns.py`, with an identical copy in `skills/blog-google/scripts/` (enforced by `test_vendored_copies_are_identical`), replaces placeholders with the host's real addresses, looked up over DNS-over-HTTPS; the checks and the pinned connections then use real addresses. A non-public real address is still refused, and a lookup fails closed when no endpoint answers. `FAKEIP_RANGES` and `FAKEIP_DOH_URLS` configure it; without such a proxy nothing changes. A test fails when a resolver call bypasses the translation.
 - Gate 1 gives its Openverse probe 12 seconds instead of 3 when the system resolver answers `api.openverse.org` with a fake-IP placeholder: the DNS-over-HTTPS lookup and the proxied connection take about 5 seconds there, so Gate 1 failed every fresh draft without a stock or Gemini key. An explicit probe timeout is never extended.
 
 ## [2.4.0] - 2026-12-02
