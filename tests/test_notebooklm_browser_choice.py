@@ -21,17 +21,23 @@ MODULES = ("config", "runtime_paths", "browser_utils")
 
 
 @pytest.fixture
-def modules(tmp_path, monkeypatch):
+def config(tmp_path, monkeypatch):
+    """The skill's config module, which imports without Patchright."""
     monkeypatch.setenv("CLAUDE_BLOG_RUNTIME_DIR", str(tmp_path))
     monkeypatch.delenv("CLAUDE_BLOG_NOTEBOOKLM_BROWSER", raising=False)
     monkeypatch.syspath_prepend(str(SCRIPTS))
     for name in MODULES:
         sys.modules.pop(name, None)
-    pytest.importorskip("patchright.sync_api")
-    loaded = SimpleNamespace(**{name: importlib.import_module(name) for name in MODULES})
-    yield loaded
+    yield importlib.import_module("config")
     for name in MODULES:
         sys.modules.pop(name, None)
+
+
+@pytest.fixture
+def browser_utils(config):
+    """browser_utils imports Patchright at module level."""
+    pytest.importorskip("patchright.sync_api")
+    return importlib.import_module("browser_utils")
 
 
 @pytest.mark.parametrize(
@@ -44,29 +50,29 @@ def modules(tmp_path, monkeypatch):
         ("win32", "AMD64", "chrome"),
     ],
 )
-def test_platform_default(modules, monkeypatch, system, machine, expected):
+def test_platform_default(config, monkeypatch, system, machine, expected):
     monkeypatch.setattr(sys, "platform", system)
     monkeypatch.setattr(platform, "machine", lambda: machine)
-    assert modules.config.browser_choice() == expected
+    assert config.browser_choice() == expected
 
 
 @pytest.mark.parametrize("value", ["chrome", "chromium", " Chromium "])
-def test_override(modules, monkeypatch, value):
+def test_override(config, monkeypatch, value):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(platform, "machine", lambda: "aarch64")
     monkeypatch.setenv("CLAUDE_BLOG_NOTEBOOKLM_BROWSER", value)
-    assert modules.config.browser_choice() == value.strip().lower()
+    assert config.browser_choice() == value.strip().lower()
 
 
-def test_unknown_override_is_ignored(modules, monkeypatch):
+def test_unknown_override_is_ignored(config, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(platform, "machine", lambda: "x86_64")
     monkeypatch.setenv("CLAUDE_BLOG_NOTEBOOKLM_BROWSER", "firefox")
-    assert modules.config.browser_choice() == "chrome"
+    assert config.browser_choice() == "chrome"
 
 
 @pytest.mark.parametrize(("choice", "expected_channel"), [("chrome", "chrome"), ("chromium", None)])
-def test_launcher_passes_channel_only_for_chrome(modules, monkeypatch, tmp_path, choice, expected_channel):
+def test_launcher_passes_channel_only_for_chrome(browser_utils, monkeypatch, tmp_path, choice, expected_channel):
     seen = {}
 
     class FakeContext:
@@ -77,7 +83,7 @@ def test_launcher_passes_channel_only_for_chrome(modules, monkeypatch, tmp_path,
         seen.update(kwargs)
         return FakeContext()
 
-    monkeypatch.setattr(modules.browser_utils, "browser_choice", lambda: choice)
+    monkeypatch.setattr(browser_utils, "browser_choice", lambda: choice)
     fake = SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=launch))
-    modules.browser_utils.BrowserFactory.launch_persistent_context(fake, user_data_dir=str(tmp_path / "profile"))
+    browser_utils.BrowserFactory.launch_persistent_context(fake, user_data_dir=str(tmp_path / "profile"))
     assert seen.get("channel") == expected_channel
