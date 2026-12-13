@@ -432,6 +432,7 @@ jobs:
       - name: Run Windows cross-platform test suite
         env:
           CLAUDE_BLOG_REQUIRE_BROWSER: "1"
+          CLAUDE_BLOG_REQUIRE_DEV_DEPS: "1"
         run: >-
           python -m pytest -v -rs
           tests/test_windows_io_safety.py

@@ -61,6 +61,24 @@ def pytest_runtest_makereport(item, call):
         )
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    # A module-level `pytest.importorskip` skips during collection, which the
+    # runtest hook above never sees, so apply the dev-extra check here too.
+    outcome = yield
+    report = outcome.get_result()
+    if os.environ.get(REQUIRE_DEV_DEPS_ENV) != "1" or not report.skipped:
+        return
+    reason = _skip_reason(report)
+    if DEV_DEPS_SKIP_REASON.search(reason):
+        report.outcome = "failed"
+        report.longrepr = (
+            f"{REQUIRE_DEV_DEPS_ENV}=1 forbids skipping tests for a missing `dev` "
+            f"extra library, but {collector.nodeid} skipped at collection: {reason}\n"
+            'Install the test dependencies with `pip install -e ".[dev]"`.'
+        )
+
+
 @pytest.fixture(autouse=True)
 def _isolate_review_state_dir(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
     """Keep test runs from polluting ~/.cache/claude-blog/review-nonces/."""

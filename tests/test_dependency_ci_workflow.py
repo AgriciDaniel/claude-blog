@@ -65,6 +65,12 @@ def test_test_job_installs_the_browser_and_requires_it():
     assert job["steps"][run]["env"]["CLAUDE_BLOG_REQUIRE_DEV_DEPS"] == "1"
 
 
+def test_windows_test_job_requires_dev_dependencies():
+    job = CI["jobs"]["windows-test"]
+    run = next(i for i, step in enumerate(job["steps"]) if "pytest" in step.get("run", ""))
+    assert job["steps"][run]["env"]["CLAUDE_BLOG_REQUIRE_DEV_DEPS"] == "1"
+
+
 def test_test_matrix_covers_current_pythons():
     versions = CI["jobs"]["test"]["strategy"]["matrix"]["python-version"]
     assert {"3.11", "3.12", "3.13", "3.14"} <= set(versions)
@@ -166,7 +172,9 @@ def test_real_browser_tests_use_the_skip_reason_the_gate_matches():
 # The dev-dependency-required gate in tests/conftest.py
 
 
-def _run_dev_deps_sample(tmp_path: Path, require: bool | None) -> subprocess.CompletedProcess:
+def _run_dev_deps_sample(
+    tmp_path: Path, require: bool | None, files: tuple[str, ...] = ("test_sample.py", "test_module_level.py")
+) -> subprocess.CompletedProcess:
     (tmp_path / "conftest.py").write_text((ROOT / "tests" / "conftest.py").read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / "test_sample.py").write_text(
         textwrap.dedent(
@@ -188,6 +196,19 @@ def _run_dev_deps_sample(tmp_path: Path, require: bool | None) -> subprocess.Com
         ),
         encoding="utf-8",
     )
+    (tmp_path / "test_module_level.py").write_text(
+        textwrap.dedent(
+            """
+            import pytest
+
+            pytest.skip("could not import 'PIL': No module named 'PIL'", allow_module_level=True)
+
+            def test_never_collected():
+                pass
+            """
+        ),
+        encoding="utf-8",
+    )
     env = {
         key: value
         for key, value in os.environ.items()
@@ -196,7 +217,7 @@ def _run_dev_deps_sample(tmp_path: Path, require: bool | None) -> subprocess.Com
     if require is not None:
         env["CLAUDE_BLOG_REQUIRE_DEV_DEPS"] = "1" if require else "0"
     return subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-rsf", "-p", "no:cacheprovider", "test_sample.py"],
+        [sys.executable, "-m", "pytest", "-q", "-rsfE", "-p", "no:cacheprovider", *files],
         cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
     )
 
@@ -204,7 +225,7 @@ def _run_dev_deps_sample(tmp_path: Path, require: bool | None) -> subprocess.Com
 def test_dev_dependency_skips_stay_skips_by_default(tmp_path):
     result = _run_dev_deps_sample(tmp_path, require=None)
     assert result.returncode == 0, result.stdout
-    assert "4 skipped" in result.stdout and "failed" not in result.stdout
+    assert "5 skipped" in result.stdout and "failed" not in result.stdout
 
 
 def test_dev_dependency_skips_stay_skips_when_variable_is_not_one(tmp_path):
@@ -213,10 +234,17 @@ def test_dev_dependency_skips_stay_skips_when_variable_is_not_one(tmp_path):
 
 
 def test_require_dev_deps_turns_dev_dependency_skips_into_failures(tmp_path):
-    result = _run_dev_deps_sample(tmp_path, require=True)
+    result = _run_dev_deps_sample(tmp_path, require=True, files=("test_sample.py",))
     assert result.returncode == 1, result.stdout
     assert "FAILED test_sample.py::test_missing_markdown" in result.stdout
     assert "FAILED test_sample.py::test_missing_google_client" in result.stdout
     assert "FAILED test_sample.py::test_unrelated_module" not in result.stdout
     assert "FAILED test_sample.py::test_other_skip" not in result.stdout
     assert "2 failed" in result.stdout and "2 skipped" in result.stdout
+
+
+def test_require_dev_deps_fails_module_level_dev_dependency_skips(tmp_path):
+    result = _run_dev_deps_sample(tmp_path, require=True, files=("test_module_level.py",))
+    assert result.returncode != 0, result.stdout
+    assert "ERROR test_module_level.py" in result.stdout
+    assert "skipped at collection" in result.stdout
