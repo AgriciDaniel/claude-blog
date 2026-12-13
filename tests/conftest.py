@@ -21,6 +21,16 @@ BROWSER_SKIP_REASON = re.compile(
 )
 
 
+# Tests that need a library from the `dev` extra (python-markdown, the Google
+# API clients, Pillow, requests) skip when it is missing, so a bare `pytest` on
+# a fresh checkout stays green. CI installs `.[dev]` and sets this variable to
+# "1"; such a skip then FAILS, so a broken install cannot hide those tests.
+REQUIRE_DEV_DEPS_ENV = "CLAUDE_BLOG_REQUIRE_DEV_DEPS"
+DEV_DEPS_SKIP_REASON = re.compile(
+    r"could not import '(?:markdown|googleapiclient|google\.analytics|PIL|requests)[.']"
+)
+
+
 def _skip_reason(report) -> str:
     longrepr = report.longrepr
     if isinstance(longrepr, tuple) and len(longrepr) == 3:
@@ -32,17 +42,22 @@ def _skip_reason(report) -> str:
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
-    if os.environ.get(REQUIRE_BROWSER_ENV) != "1":
-        return
     if not report.skipped or hasattr(report, "wasxfail"):
         return
     reason = _skip_reason(report)
-    if BROWSER_SKIP_REASON.search(reason):
+    if os.environ.get(REQUIRE_BROWSER_ENV) == "1" and BROWSER_SKIP_REASON.search(reason):
         report.outcome = "failed"
         report.longrepr = (
             f"{REQUIRE_BROWSER_ENV}=1 forbids skipping browser-gated tests, but "
             f"{item.nodeid} skipped: {reason}\n"
             "Install the matching browser with `python -m patchright install chromium`."
+        )
+    elif os.environ.get(REQUIRE_DEV_DEPS_ENV) == "1" and DEV_DEPS_SKIP_REASON.search(reason):
+        report.outcome = "failed"
+        report.longrepr = (
+            f"{REQUIRE_DEV_DEPS_ENV}=1 forbids skipping tests for a missing `dev` "
+            f"extra library, but {item.nodeid} skipped: {reason}\n"
+            'Install the test dependencies with `pip install -e ".[dev]"`.'
         )
 
 

@@ -62,6 +62,7 @@ def test_test_job_installs_the_browser_and_requires_it():
     run = next(i for i, step in enumerate(job["steps"]) if "pytest" in step.get("run", ""))
     assert install < run
     assert job["steps"][run]["env"]["CLAUDE_BLOG_REQUIRE_BROWSER"] == "1"
+    assert job["steps"][run]["env"]["CLAUDE_BLOG_REQUIRE_DEV_DEPS"] == "1"
 
 
 def test_test_matrix_covers_current_pythons():
@@ -160,3 +161,62 @@ def test_real_browser_tests_use_the_skip_reason_the_gate_matches():
     assert "requires matching installed chromium" in pattern_source.lower()
     for name in ("test_preflight_hardening.py", "test_runtime_review_repairs.py"):
         assert BROWSER_SKIP in (ROOT / "tests" / name).read_text(encoding="utf-8"), name
+
+
+# The dev-dependency-required gate in tests/conftest.py
+
+
+def _run_dev_deps_sample(tmp_path: Path, require: bool | None) -> subprocess.CompletedProcess:
+    (tmp_path / "conftest.py").write_text((ROOT / "tests" / "conftest.py").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "test_sample.py").write_text(
+        textwrap.dedent(
+            """
+            import pytest
+
+            def test_missing_markdown():
+                pytest.skip("could not import 'markdown': No module named 'markdown'")
+
+            def test_missing_google_client():
+                pytest.skip("could not import 'googleapiclient.discovery': No module named 'googleapiclient'")
+
+            def test_unrelated_module():
+                pytest.skip("could not import 'markdownify': No module named 'markdownify'")
+
+            def test_other_skip():
+                pytest.skip("symlinks not supported on this filesystem")
+            """
+        ),
+        encoding="utf-8",
+    )
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"CLAUDE_BLOG_REQUIRE_DEV_DEPS", "CLAUDE_BLOG_REQUIRE_BROWSER"}
+    }
+    if require is not None:
+        env["CLAUDE_BLOG_REQUIRE_DEV_DEPS"] = "1" if require else "0"
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rsf", "-p", "no:cacheprovider", "test_sample.py"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+    )
+
+
+def test_dev_dependency_skips_stay_skips_by_default(tmp_path):
+    result = _run_dev_deps_sample(tmp_path, require=None)
+    assert result.returncode == 0, result.stdout
+    assert "4 skipped" in result.stdout and "failed" not in result.stdout
+
+
+def test_dev_dependency_skips_stay_skips_when_variable_is_not_one(tmp_path):
+    result = _run_dev_deps_sample(tmp_path, require=False)
+    assert result.returncode == 0, result.stdout
+
+
+def test_require_dev_deps_turns_dev_dependency_skips_into_failures(tmp_path):
+    result = _run_dev_deps_sample(tmp_path, require=True)
+    assert result.returncode == 1, result.stdout
+    assert "FAILED test_sample.py::test_missing_markdown" in result.stdout
+    assert "FAILED test_sample.py::test_missing_google_client" in result.stdout
+    assert "FAILED test_sample.py::test_unrelated_module" not in result.stdout
+    assert "FAILED test_sample.py::test_other_skip" not in result.stdout
+    assert "2 failed" in result.stdout and "2 skipped" in result.stdout

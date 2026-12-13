@@ -13,7 +13,21 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/blog-google/scripts"
 
 
+# Scripts that exit at import time when their optional Google client library is
+# missing (the `google` extra, installed by `pip install -e ".[dev]"`). Their
+# tests skip without it instead of failing, as the YouTube tests already do.
+OPTIONAL_CLIENT = {
+    "gsc_query": "googleapiclient.discovery",
+    "gsc_inspect": "googleapiclient.discovery",
+    "indexing_notify": "googleapiclient.discovery",
+    "youtube_search": "googleapiclient.discovery",
+    "ga4_report": "google.analytics.data_v1beta",
+}
+
+
 def load_script(name, monkeypatch):
+    if name in OPTIONAL_CLIENT:
+        pytest.importorskip(OPTIONAL_CLIENT[name])
     monkeypatch.syspath_prepend(str(SCRIPTS))
     spec = importlib.util.spec_from_file_location("error_test_" + name, SCRIPTS / (name + ".py"))
     module = importlib.util.module_from_spec(spec)

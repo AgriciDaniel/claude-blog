@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Tests skip cleanly without optional libraries**: tests that need python-markdown, the Google API clients or Patchright now skip when the library is missing, so `pytest tests/` passes on a fresh checkout. CI sets the new `CLAUDE_BLOG_REQUIRE_DEV_DEPS=1` (see `tests/conftest.py`), which turns those skips back into failures, so a broken `.[dev]` install cannot hide them.
+
 ## [2.4.0] - 2026-12-02
 
 ### Breaking Changes

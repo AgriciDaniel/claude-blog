@@ -135,6 +135,8 @@ def test_css_makes_svg_responsive_and_wraps_tables():
 
 
 def test_tables_are_wrapped_in_a_focusable_scroll_region():
+    # Tables come from python-markdown's tables extension; the stdlib fallback has none.
+    pytest.importorskip("markdown")
     body = RENDER._markdown_to_html(TABLE)
     assert body.count('<div class="table-wrap" role="region" aria-label="Table" tabindex="0">') == 1
     assert body.index("<div") < body.index("<table") < body.index("</table>") < body.rindex("</div>")

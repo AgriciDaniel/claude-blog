@@ -58,6 +58,8 @@ jobs:
         env:
           # Browser-gated tests fail instead of skipping (see tests/conftest.py).
           CLAUDE_BLOG_REQUIRE_BROWSER: "1"
+          # So do tests that skip when a `dev` extra library is missing.
+          CLAUDE_BLOG_REQUIRE_DEV_DEPS: "1"
         run: python3 -m pytest tests/ -v -rs
 
       - name: Run adjudicated secret scan

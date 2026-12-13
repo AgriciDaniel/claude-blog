@@ -257,6 +257,9 @@ def test_xss_via_jsonld_is_escaped(tmp_path: Path) -> None:
 
 
 def test_markdown_body_html_is_sanitized(tmp_path: Path) -> None:
+    # The allowlist sanitizer runs on python-markdown output. Without it the
+    # stdlib fallback escapes raw HTML as text, which is inert but differs.
+    pytest.importorskip("markdown")
     rc, _stdout, stderr, htmls = _render(
         tmp_path,
         '<script>alert(1)</script>\n'

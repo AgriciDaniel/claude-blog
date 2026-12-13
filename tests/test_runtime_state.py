@@ -177,6 +177,8 @@ def test_windows_drive_relative_and_parent_paths_are_rejected(raw):
 
 
 def test_notebook_config_library_auth_and_cleanup_share_cross_version_state(tmp_path):
+    # auth_manager exits at import time without patchright (the `presentation` extra).
+    pytest.importorskip("patchright.sync_api")
     first = install_copy(tmp_path, "blog-notebooklm", "v1")
     second = install_copy(tmp_path, "blog-notebooklm", "v2")
     runtime = tmp_path / "persistent notebook state"
