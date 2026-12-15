@@ -1,6 +1,6 @@
 # Google Search Landscape 2026
 
-Verified against Google-owned sources on 2026-12-02. The machine-readable
+Verified against Google-owned sources on 2026-12-15. The machine-readable
 source of truth is `data/google-updates.json`. This reference contains only
 Google-confirmed events, documented product behavior, and explicit operational
 inferences. It intentionally excludes unsourced market-share, CTR, recovery,
@@ -21,15 +21,17 @@ Use these labels when applying this reference:
 Product announcements are product context, not ranking factors. Update dates do
 not prove why a site gained or lost visibility.
 
-## November 2026 Baseline
+## December 2026 Baseline
 
-The latest completed ranking event is the November 2026 core update, which
-rolled out from November 10 to November 24, 2026. On November 24, 2026 Google
-also preannounced a December 2026 core update scheduled for release in December
+The latest completed ranking event is the December 2026 spam update, which
+rolled out worldwide from December 8 to December 9, 2026. The November 2026 core
+update rolled out from November 10 to November 24, 2026, when Google also
+preannounced a December 2026 core update scheduled for release in December
 2026 (focused on understanding relevant content, including longer, more complex
 questions, and improving personalized results when personalization is on).
 
 Sources:
+https://status.search.google.com/incidents/heo3hA3QQ3rnMjqxFW5z
 https://status.search.google.com/incidents/WLxcJyC6jMWMfryxsKMc
 https://status.search.google.com/incidents/AXrqxXXdtSjj3672ux7X
 https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history
@@ -37,11 +39,11 @@ https://status.search.google.com/incidents.json
 
 Treat any property-level impact as pending observation. Google's core-update
 analysis guidance says to wait a full week after rollout before comparison.
-December 1, 2026 is therefore the earliest complete post-update comparison date
-for the November 2026 core update, and analysts should watch for overlap once
-the preannounced December 2026 core update begins. The September 2026 spam
-update (September 24 to October 8) is a closed prior window; do not mix it with
-the November core update.
+December 1, 2026 was therefore the earliest complete comparison date for the
+November 2026 core update, and December 16, 2026 is the earliest for the
+December spam update. The preannounced December 2026 core update had not started
+as of December 15; watch for overlap once it begins. The September 2026 spam
+update (September 24 to October 8) is a closed prior window.
 
 Source:
 https://developers.google.com/search/docs/appearance/core-updates
@@ -57,7 +59,8 @@ https://developers.google.com/search/docs/appearance/core-updates
 | June 2026 spam update | June 24 to June 26 | Do not infer a policy category from the rollout alone |
 | August 2026 spam update | August 18 to August 21 | Compare against the closed window; do not merge it with the September event |
 | September 2026 spam update | September 24 to October 8 | Closed window (earliest clean comparison was October 15); keep separate from November |
-| November 2026 core update | November 10 to November 24 | Keep impact pending until at least December 1; watch for overlap with December rollout |
+| November 2026 core update | November 10 to November 24 | Comparable since December 1; keep separate from the December events |
+| December 2026 spam update | December 8 to December 9 | Keep impact pending until at least December 16 |
 | December 2026 core update | Preannounced November 24 (scheduled Dec 2026) | Pending start; track on the Search Status Dashboard |
 
 Source history:
@@ -175,8 +178,11 @@ substantive edit, use only real author profiles, and disclose AI assistance
 where readers would expect to know.
 
 Related Search Central entries, verified from the updates log and the pages
-themselves through 2026-12-02:
+themselves through 2026-12-15:
 
+- 2026-12-10: Quality Rater Guidelines revised; see `eeat-signals.md`.
+- 2026-12-02: the AI features page now redirects to the AI optimization guide
+  (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide).
 - 2026-11-24: `gen-ai-controls`
   (https://developers.google.com/search/docs/fundamentals/gen-ai-controls)
   distinguishes AI model training from RAG grounding and documents the Search
@@ -244,8 +250,8 @@ a review, reviewer, rating, or experience is authentic.
 
 Google announced separate Search and Discover generative-AI reports on June 3,
 initially for a subset of properties. Its August 31 update says the insights
-have rolled out to all websites worldwide. Do not promise clicks or queries in those dedicated
-views. No supported Search Console API endpoint is documented for the dedicated
+have rolled out to all websites worldwide. Clicks and average CTR were added on
+December 1. Individual queries are not shown; do not promise them. No supported Search Console API endpoint is documented for the dedicated
 reports, so API tooling must report the capability as unavailable rather than
 synthesize it.
 
@@ -269,15 +275,17 @@ Sources:
 Verify account availability. Do not claim that the current Search Console API
 or `/blog google gsc` retrieves the dedicated platform reports.
 
-## Preferred Sources
+## Favorites (formerly Preferred Sources)
 
-Preferred Sources is reader-controlled audience development, not a general
+Google renamed preferred sources to favorites on December 1, 2026. It is
+reader-controlled audience development, not a general
 ranking signal. It works at domain or subdomain level, not subdirectory level.
 Google documents standard and custom interactive buttons plus a non-JavaScript
-deeplink. The action must remain user-triggered.
+deeplink; custom designs should now say "Add to favorites". The action must
+remain user-triggered.
 
 Source:
-https://developers.google.com/search/docs/appearance/preferred-sources
+https://developers.google.com/search/docs/appearance/favorites
 
 ## Discover
 
@@ -325,7 +333,8 @@ https://developers.google.com/search/docs/crawling-indexing/canonicalization-tro
 ## Google Ads Keyword Planning
 
 Google Ads API moved to a twice-monthly release cadence with v26 (October 14,
-2026), v26.1 (October 28, 2026), and v26.2 (November 11, 2026). v25.x remains
+2026), v26.1 (October 28, 2026), v26.2 (November 11, 2026), and v26.3 (December 9,
+2026). v25.x remains
 supported through August 2027 and v26.x through November 2027. Verify minimum
 Python client-library versions on the sunset-dates page before bumping pins.
 

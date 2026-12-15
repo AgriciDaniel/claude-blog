@@ -99,6 +99,7 @@ def test_verified_entries_use_unique_ids_and_google_owned_sources() -> None:
             assert host in {
                 "blog.google",
                 "developers.google.com",
+                "guidelines.raterhub.com",
                 "status.search.google.com",
                 "support.google.com",
             }
@@ -278,7 +279,7 @@ def test_google_currentness_guidance_preserves_api_boundaries() -> None:
     assert "Web Search, Images, Video mode, and News tab separately" in guidance
     assert "PENDING_REEVALUATION" in guidance
     assert "up to two weeks" in guidance
-    assert "Do not promise clicks or queries" in guidance
+    assert "Do not promise individual queries" in guidance
     assert "Instagram, TikTok, X, and YouTube" in guidance
     assert "not a ranking signal" in guidance
     assert "SOURCE_CONFLICT" in guidance

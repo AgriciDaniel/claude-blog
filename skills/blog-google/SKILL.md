@@ -15,7 +15,7 @@ argument-hint: "[setup|pagespeed|crux|crux-history|gsc|inspect|index|ga4|nlp|you
 license: MIT
 metadata:
   author: AgriciDaniel
-  version: "2.4.0"
+  version: "2.4.1"
   category: blog
 ---
 
@@ -197,8 +197,9 @@ Includes quick-win detection: queries at position 4-10 with high impressions.
 
 The dedicated Search Console generative-AI reports rolled out to all websites
 worldwide on 2026-08-31 in the Search Console UI. They have separate Search and
-Discover views; the Search view covers AI Overviews and AI Mode. Do not promise
-clicks, queries, or API retrieval from these dedicated views. Until Google
+Discover views; the Search view covers AI Overviews and AI Mode. Since
+2026-12-01 they show clicks and CTR next to impressions. Do not promise
+individual queries or API retrieval from these views. Until Google
 documents an API, report that capability as `SKIPPED` or unavailable and point
 the user to the UI.
 
@@ -354,5 +355,5 @@ Bundled report templates (keep unavailable account data marked `SKIPPED`; never 
 ## Technical Notes & Error Handling
 
 - INP replaced FID on March 12, 2024 (never reference FID); CLS from CrUX is string-encoded (scripts parse it); CrUX 404 means insufficient Chrome traffic (fall back to PSI lab data, not an auth error); GSC Search Analytics lags 2-3 days; Googlebot processes only the first 2MB of supported files and 64MB of PDFs.
-- Read `${CLAUDE_SKILL_DIR}/references/search-currentness.md` before diagnosing named updates, canonicals, Discover, generative-AI reports, platform properties, Preferred Sources, AMP, or crawler byte limits. Wait one full week after rollout before comparing data and separate Web, Image, Video, and News performance.
+- Read `${CLAUDE_SKILL_DIR}/references/search-currentness.md` before diagnosing named updates, canonicals, Discover, generative-AI reports, platform properties, Favorites, AMP, or crawler byte limits. Wait one full week after rollout before comparing data and separate Web, Image, Video, and News performance.
 - **Errors:** no credentials -> `/blog google setup`; GSC permission denied -> add `client_email` in GSC Settings at minimum role (Restricted for Performance, Full for URL Inspection; never Owner, see `references/auth-setup.md`); GA4 property missing -> GA4 Admin > Property Details; Indexing quota exceeded (200/day, eligible JobPosting/livestream only) -> stop; HTTP 429 -> exponential backoff.

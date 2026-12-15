@@ -334,9 +334,9 @@ and reject it unless it is absolute.
 4. Report indexation status, canonical selection, mobile usability.
 5. If skipped, report `SKIPPED: credentials unavailable` or
    `SKIPPED: unpublished URL`.
-6. For AI-feature impressions, point the user to the Generative AI performance
+6. For AI-feature visibility, point the user to the Generative AI performance
    report in Search Console where it is available (announced 2026-06-03; it
-   reports impressions only). Do not add it to Performance totals; it is
+   shows impressions and, since 2026-12-01, clicks and CTR). Do not add it to Performance totals; it is
    already included there.
 
 ### Optional: AI Citation Readiness Heuristic

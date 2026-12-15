@@ -8,7 +8,7 @@
 - [Person Schema Properties](#person-schema-properties)
 - [Experience Signal Markers](#experience-signal-markers)
 - [Trust Indicators](#trust-indicators)
-- [September 2025 QRG Key Principle](#september-2025-qrg-key-principle)
+- [December 2026 QRG Key Principle](#december-2026-qrg-key-principle)
 - [E-E-A-T Scoring Rubric](#e-e-a-t-scoring-rubric)
 - [E-E-A-T Framing by Topic Risk](#e-e-a-t-framing-by-topic-risk)
 - [E-E-A-T Signals by Content Type](#e-e-a-t-signals-by-content-type)
@@ -228,7 +228,7 @@ well-sourced explainers are valid.
 
 ## Trust Indicators
 
-Trust is the most important member of the E-E-A-T family (September 2025 QRG).
+Trust is the most important member of the E-E-A-T family (December 2026 QRG).
 Trust encompasses and validates all other signals.
 
 ### Site-Level Trust Signals
@@ -265,14 +265,16 @@ interpret the evidence. No fixed citation form is required. See
 
 ---
 
-## September 2025 QRG Key Principle
+## December 2026 QRG Key Principle
 
-Google's Quality Rater Guidelines (September 11, 2025 revision) remain the
-latest published QRG checked as of 2026-12-02. That 182-page version renamed "YMYL
-Society" to "YMYL Government, Civics & Society," added AI Overview evaluation
-examples, and assigned lowest ratings to value-less auto or AI content.
+Google's Quality Rater Guidelines were revised on December 10, 2026 (189 pages,
+checked 2026-12-15). The change log lists clearer guidance on query
+interpretation and intent, rating guidance for multi-part queries, and Page
+Quality guidance for outdated content and mildly misleading content. The
+September 11, 2025 revision before it updated the YMYL definitions, including
+"YMYL Government, Civics & Society."
 
-The E-E-A-T framing is stable. Google's September 2025 revision established:
+The E-E-A-T framing is stable. The December 2026 revision still says:
 
 > "Trust is the most important member of the E-E-A-T family because untrustworthy
 > pages have low E-E-A-T no matter how Experienced, Expert, or Authoritative they

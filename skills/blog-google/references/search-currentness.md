@@ -1,6 +1,6 @@
 # Google Search Currentness Playbook
 
-Verified against Google-owned sources on 2026-12-02. Treat product
+Verified against Google-owned sources on 2026-12-15. Treat product
 announcements as product context, not evidence of a ranking factor. Use
 `data/google-updates.json` for the machine-readable source ledger.
 
@@ -38,12 +38,13 @@ events automatically.
 
 ## Core and Spam Update Analysis
 
-The latest completed ranking event is the November 2026 core update, which
-rolled out from November 10 to November 24, 2026. Collect one full post-rollout
-week (December 1, 2026 or later) before comparison; until then, record impact
-as `PENDING_OBSERVATION`. On November 24, 2026 Google also preannounced a
-December 2026 core update scheduled for December 2026; avoid mixing November
-and December comparison windows once it begins. The September 2026 spam update
+The latest completed ranking event is the December 2026 spam update, which
+rolled out from December 8 to December 9, 2026. Collect one full post-rollout
+week (December 16, 2026 or later) before comparison; until then, record impact
+as `PENDING_OBSERVATION`. The November 2026 core update (November 10 to
+November 24) has been open for comparison since December 1. Google also
+preannounced a December 2026 core update on November 24; it had not started as
+of December 15. Do not mix these windows. The September 2026 spam update
 (September 24 to October 8) is a closed prior window.
 
 1. Confirm the named update's start and end on the Search Status Dashboard.
@@ -83,10 +84,16 @@ Request Indexing in URL Inspection is separate from the Indexing API. The
 Indexing API remains restricted to eligible JobPosting and
 BroadcastEvent/VideoObject pages.
 
-## October and November 2026 Documentation Updates
+## October to December 2026 Documentation Updates
 
 Documentation changes, not ranking events. Cite the ledger entries for detail.
 
+- Quality Rater Guidelines (December 10): new revision with guidance on
+  multi-part queries, outdated content and mildly misleading content.
+- AI features page (December 2): removed and redirected to the AI optimization
+  guide.
+- Favorites (December 1 and 4): the new name for preferred sources, with
+  button label options.
 - Ranking Hub (November 24): new `/search/docs/ranking` section covering
   ranking principles, staying informed on updates/preannouncements, and
   submitting ranking feedback.
@@ -131,9 +138,10 @@ worldwide. Check the account for its actual available data:
 
 - Separate Search and Discover reports.
 - Search includes AI Overviews and AI Mode.
-- Documented dimensions are impressions, pages, countries, devices for Search,
-  and dates.
-- Do not promise clicks or queries in these dedicated reports.
+- Documented dimensions are pages, countries, devices for Search, and dates.
+- Metrics are impressions and, since December 1, clicks and average CTR.
+- Individual queries are not shown. Query groups with an impression share
+  appear in the Insights report, rolling out to a subset of properties first.
 - No supported Search Console API endpoint is documented for this dedicated
   view. The blog-google command must report `SKIPPED` or unavailable and direct
   the user to the Search Console UI rather than synthesize data.
@@ -167,12 +175,12 @@ pixels, use a useful 16:9 crop where possible, and are enabled by
 `max-image-preview:large` or AMP. Use a relevant, representative image through
 schema.org markup or `og:image`.
 
-## Preferred Sources
+## Favorites (formerly Preferred Sources)
 
-Preferred Sources is optional audience development, not a ranking signal. It
+Google renamed preferred sources to favorites on December 1, 2026. It is optional audience development, not a ranking signal. It
 works at domain or subdomain level, not subdirectory level. For a user who
 selects the publication, its content is more likely to appear in Top Stories
-and can receive a preferred badge in AI Mode or AI Overviews. Offer Google's
+and can receive a badge in AI Mode or AI Overviews. Offer Google's
 publisher assets only when this fits the site's audience strategy.
 
 Google's August 20 documentation supports standard and custom interactive
@@ -197,7 +205,7 @@ report the review as unverified and do not generate a review or rating.
 ## Google Ads API Currentness
 
 Google Ads API moved to a twice-monthly release cadence with v26 (2026-10-14),
-v26.1 (2026-10-28), and v26.2 (2026-11-11); v25.x remains supported until
+v26.1 (2026-10-28), v26.2 (2026-11-11), and v26.3 (2026-12-09); v25.x remains supported until
 August 2027 and v26.x until November 2027. Check Google's release notes
 and support table together before changing a versioned path or client library.
 The repository's existing Python client constraint may lag the current client
@@ -256,7 +264,7 @@ clear page identity, and useful media.
 - https://developers.google.com/search/blog/2026/07/platform-properties-social-video-guide
 - https://support.google.com/webmasters/answer/17148418?hl=en-GB
 - https://developers.google.com/search/docs/appearance/google-discover
-- https://developers.google.com/search/docs/appearance/preferred-sources
+- https://developers.google.com/search/docs/appearance/favorites
 - https://developers.google.com/search/docs/appearance/structured-data/review-snippet
 - https://developers.google.com/google-ads/api/docs/release-notes
 - https://developers.google.com/google-ads/api/docs/sunset-dates
