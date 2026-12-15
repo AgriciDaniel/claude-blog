@@ -2,7 +2,7 @@
 
 Status: market-ready. The executable local audit on 2026-10-07 scores 98/100
 with no critical failures or warnings after source review, adapter and pipeline
-tests, vault lint and disposable packaging checks. The source ledger has 127
+tests, vault lint and disposable packaging checks. The source ledger has 126
 active reviewed records and three retired records. This internal readiness
 result does not establish authenticated API behavior or content performance.
 Source-review completion alone does not establish readiness; rerun the audit

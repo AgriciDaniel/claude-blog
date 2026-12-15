@@ -2012,45 +2012,6 @@
       "status": "active"
     },
     {
-      "id": "ahrefs-api",
-      "title": "Ahrefs API and MCP",
-      "url": "https://docs.ahrefs.com/",
-      "source_type": "vendor",
-      "retrieved": "2026-10-12",
-      "last_verified": "2026-10-12",
-      "refresh_due": "2026-11-12",
-      "confidence": "high",
-      "section": "backlinks",
-      "claims": [
-        "Ahrefs' developer documentation describes a REST API for keyword research, backlink analysis, rank tracking and brand-visibility monitoring, plus MCP, Data Studio connector and bot-analytics products; endpoint availability and plan limits require its API reference."
-      ],
-      "supports_claims": [
-        "Ahrefs' developer documentation describes a REST API for keyword research, backlink analysis, rank tracking and brand-visibility monitoring, plus MCP, Data Studio connector and bot-analytics products; endpoint availability and plan limits require its API reference."
-      ],
-      "source_pool": "Claude SEO Brain references/source-ledger.json",
-      "evidence_tier": "EVIDENCE-BASED",
-      "living_doc": true,
-      "date_precision": "unknown",
-      "source_date_note": "No page-level published or last-updated date was exposed in the fetched source on 2026-07-09; use retrieved date only.",
-      "verification": {
-        "reviewed_on": "2026-10-12",
-        "decision": "corrected",
-        "method": "public-source content check plus explicit claim review",
-        "http_status": 200,
-        "final_url": "https://docs.ahrefs.com/",
-        "content_type": "text/html",
-        "reviewable_text_bytes": 3523,
-        "normalized_content_sha256": "0963f19de21959a6d6dac64ae86141cfd39bcfcc56f7860f2a97ad1205aa796f",
-        "review_note": "Home page: the REST API section says 'research keywords, analyze backlinks, track rankings, and monitor brand visibility', and separate MCP, Data Studio, bot analytics and Ahrefs Connect sections exist. The 'backlinks, organic traffic, and domain metrics' wording belongs to the Data Studio Site Explorer connector, not the API, so the claim is reattributed.",
-        "evidence_excerpt": "research keywords, analyze backlinks, track rankings, and monitor brand visibility",
-        "evidence_path": "outputs/source-review-2026-10-12/201b49408fe7f7df.txt",
-        "captured_excerpt_path": "references/evidence/2026-10-12/201b49408fe7f7df.json",
-        "captured_excerpt_sha256": "7915f942957c2f3c41e3a009b953470055c4f1472db3ef2bcebc1454ba3a3684",
-        "normalized_content_hash_scope": "full reviewed document; excerpt artifact hash recorded separately"
-      },
-      "status": "active"
-    },
-    {
       "id": "firecrawl",
       "title": "Firecrawl documentation",
       "url": "https://docs.firecrawl.dev/introduction",

@@ -171,7 +171,7 @@ internal `blog-chart` capability.
 ### B5. "Backlink intelligence"
 
 ```
-/seo dataforseo backlinks ahrefs.com --limit 50
+/seo dataforseo backlinks example.com --limit 50
 /seo dataforseo competitors search.brave.com
 ```
 

@@ -4,7 +4,6 @@
 - [x] AI Citation Readiness Heuristic (non-calibrated 0-100 editorial views for ChatGPT, Perplexity, and AI Overview; v1.10.0, truthfulness refresh v2.1.0)
 
 ## Phase 3 (Future)
-- [ ] MCP integrations (Ahrefs, Semrush)
 - [ ] Automated A/B title testing via analytics integration
 - [ ] Content performance dashboard (aggregate scores, traffic, citations)
 - [ ] `blog-sxo` skill (Florian Schmitz's SXO methodology, content-side persona scoring; deferred from v1.7.0 pending DataForSEO decoupling)

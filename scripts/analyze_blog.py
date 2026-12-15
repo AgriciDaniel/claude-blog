@@ -165,8 +165,7 @@ TIER2_DOMAINS = [
     'reuters.com', 'apnews.com', 'bbc.com', 'nytimes.com',
     'washingtonpost.com', 'economist.com', 'forbes.com', 'hbr.org',
     'mckinsey.com', 'gartner.com', 'statista.com', 'pewresearch.org',
-    'gallup.com', 'ahrefs.com', 'sparktoro.com', 'seerinteractive.com',
-    'brightedge.com', 'semrush.com', 'moz.com',
+    'gallup.com', 'sparktoro.com', 'seerinteractive.com',
 ]
 
 _DOMAIN_LABEL_RE = re.compile(

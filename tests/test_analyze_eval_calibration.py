@@ -107,7 +107,7 @@ Our team tested 42 static blog templates with a repeatable test setup and docume
 
 ## Editorial Verification and Standards
 
-**Cumulative Layout Shift** means the sum of unexpected layout shifts during a session. Read more on our [about us](/about) and [contact](/contact) pages, reviewed by our editorial fact-check desk. See also [Ahrefs research](https://ahrefs.com/blog/core-web-vitals/) and [Pew Research](https://www.pewresearch.org/internet/).
+**Cumulative Layout Shift** means the sum of unexpected layout shifts during a session. Read more on our [about us](/about) and [contact](/contact) pages, reviewed by our editorial fact-check desk. See also [SparkToro research](https://sparktoro.com/blog/core-web-vitals/) and [Pew Research](https://www.pewresearch.org/internet/).
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:title" content="Core Web Vitals Optimization for Technical Blogs">

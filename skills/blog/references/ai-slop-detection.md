@@ -22,9 +22,9 @@ when the project voice calls for it.
 **Note on terminology**: this file uses **"first-order"** and
 **"second-order"** for the two editorial review passes. Elsewhere in the
 project, "Tier 1 / Tier 2 / Tier 3" refers to *source authority* (Google Search
-Central = Tier 1, Ahrefs = Tier 2, reputable industry sources = Tier 3). The two
-namespaces are intentionally kept separate; do not call the second-order review
-"Tier 2."
+Central = Tier 1, original practitioner studies = Tier 2, reputable industry
+sources = Tier 3). The two namespaces are intentionally kept separate; do not
+call the second-order review "Tier 2."
 
 Examples of the same idea across both tiers:
 

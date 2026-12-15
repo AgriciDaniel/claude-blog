@@ -22,7 +22,7 @@ source_urls:
 
 # Research Pack 2026-07-06
 
-Created July 6, 2026. Current source index refreshed October 7, 2026 from `references/source-ledger.json`; 83 records were re-read against their live pages on October 12, 2026 (see `references/source-review-2026-10-12.json`). Retrieval, claim review, publication, and refresh deadlines are separate fields in that ledger. This index lists active evidence only. Historical withdrawn entries remain in [[Retired Source Archive]].
+Created July 6, 2026. Current source index refreshed October 7, 2026 from `references/source-ledger.json`; 82 records were re-read against their live pages on October 12, 2026 (see `references/source-review-2026-10-12.json`). Retrieval, claim review, publication, and refresh deadlines are separate fields in that ledger. This index lists active evidence only. Historical withdrawn entries remain in [[Retired Source Archive]].
 
 Sources marked qualified support only the narrowed claims shown here. Preserve each limitation when using a source in recommendations. Read [[Source Ledger Reading Guide]] before accepting an entry as current.
 
@@ -70,7 +70,6 @@ Sources marked qualified support only the narrowed claims shown here. Preserve e
 
 | Source ID | Title and URL | Retrieved | Claim review | Supported scope | Limits |
 |---|---|---|---|---|---|
-| `ahrefs-api` | Ahrefs API and MCP: https://docs.ahrefs.com/ | 2026-10-12 | 2026-10-12, corrected | Ahrefs' developer documentation describes a REST API for keyword research, backlink analysis, rank tracking and brand-visibility monitoring, plus MCP, Data Studio connector and bot-analytics products; endpoint availability and plan limits require its API reference. |  |
 | `g-qualify-links` | Qualify your outbound links: https://developers.google.com/search/docs/crawling-indexing/qualify-outbound-links | 2026-10-12 | 2026-10-12, confirmed_by_manual_review | Google prefers rel=sponsored for paid links, recommends rel=ugc for user-generated links, and uses rel=nofollow when other values do not apply and the site should not be associated with the linked page. Ordinary links need no rel attribute. |  |
 
 ## clusters reviewed sources
