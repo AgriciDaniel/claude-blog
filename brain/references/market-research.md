@@ -115,7 +115,7 @@ Claim: official and vendor documentation describes APIs for GSC, PageSpeed
 Insights, CrUX, GA4, keyword planning, crawling, and SERP data. These capability
 docs do not establish buyer adoption or integration success.
 Sources: Search Console API, PageSpeed Insights API, CrUX API, GA4 Data API,
-Google Ads Keyword Planning API, DataForSEO API, Ahrefs API, Firecrawl docs, all
+Google Ads Keyword Planning API, DataForSEO API, Firecrawl docs, all
 retrieved 2026-10-07.
 Confidence: high for official and vendor API capability docs.
 Market implication: the adapter plan should support blog post input first, then

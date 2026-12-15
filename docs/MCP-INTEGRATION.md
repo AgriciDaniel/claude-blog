@@ -26,9 +26,9 @@ platforms.
   | (Recommended)   |  | MCP Servers    |  | Servers          |
   |                 |  |                |  |                  |
   | - SERP data     |  | - GSC          |  | - Analytics      |
-  | - Keywords      |  | - Ahrefs       |  | - CMS APIs       |
-  | - Backlinks     |  | - Semrush      |  | - Custom data    |
-  | - On-page       |  | - PageSpeed    |  |                  |
+  | - Keywords      |  | - PageSpeed    |  | - CMS APIs       |
+  | - Backlinks     |  |                |  | - Custom data    |
+  | - On-page       |  |                |  |                  |
   | - Domain data   |  |                |  |                  |
   | - Content       |  |                |  |                  |
   | - AI Optim.     |  |                |  |                  |
@@ -189,7 +189,7 @@ claude mcp add dataforseo \
 **Or remote server (no local install needed):**
 
 ```bash
-DATAFORSEO_BASIC_AUTH="$(printf '%s:%s' "$DATAFORSEO_USERNAME" "$DATAFORSEO_PASSWORD" | base64)"
+DATAFORSEO_BASIC_AUTH="$(printf '%s:%s' "$DATAFORSEO_USERNAME" "$DATAFORSEO_PASSWORD" | base64 | tr -d '\n')"
 claude mcp add --transport http dataforseo https://mcp.dataforseo.com/http \
   --header "Authorization: Basic ${DATAFORSEO_BASIC_AUTH}"
 ```
@@ -260,10 +260,9 @@ claude mcp add --transport http dataforseo https://mcp.dataforseo.com/http \
 
 ---
 
-## Alternative Individual MCP Integrations
+## Additional MCP Integrations (Google)
 
-The following individual MCP servers can be used instead of (or alongside)
-DataForSEO for teams that already have accounts with these platforms.
+These free Google MCP servers add first-party data alongside DataForSEO.
 
 ## Google Search Console MCP
 
@@ -330,120 +329,6 @@ Add the GSC MCP server to your Claude Code settings (`~/.claude/settings.json`):
 1. Google Cloud project with Search Console API enabled
 2. OAuth credentials or service account key
 3. Site verified in Google Search Console
-
----
-
-## Ahrefs MCP
-
-### What It Enables
-
-| Feature | Without Ahrefs MCP | With Ahrefs MCP |
-|---------|-------------------|-----------------|
-| Backlink analysis | Not available | Referring domains, anchor text distribution |
-| Keyword research | WebSearch only | Search volume, difficulty, SERP features |
-| Competitor monitoring | Manual WebSearch | Automated gap analysis and tracking |
-| Content gap analysis | Not available | Keywords competitors rank for that you don't |
-| Domain Rating | Not available | Live DR tracking |
-
-### Enhanced Workflows
-
-**`/blog brief` with Ahrefs data**:
-
-Content briefs can include precise keyword metrics:
-
-```
-Target Keywords
-- Primary: "kubernetes monitoring" (2,400/mo, KD 45)
-- Secondary: "k8s observability" (890/mo, KD 32)
-- Question: "how to monitor kubernetes clusters" (720/mo, KD 28)
-
-Competitor Content Gap
-| Keyword                    | Competitor A | Competitor B | You  |
-|---------------------------|-------------|-------------|------|
-| kubernetes alerting setup  | #3          | #7          | -    |
-| prometheus vs datadog      | #5          | #2          | -    |
-| k8s monitoring best practices | #1       | #4          | #12  |
-```
-
-**`/blog strategy` with Ahrefs data**:
-
-Strategy documents gain competitive intelligence with actual metrics:
-
-```
-Competitive Landscape
-| Competitor      | DR  | Blog Posts | Avg Traffic/Post | Top Keywords |
-|----------------|-----|-----------|-----------------|-------------|
-| competitor-a.com | 72  | 340       | 2,100           | 890         |
-| competitor-b.com | 65  | 180       | 1,400           | 520         |
-| your-site.com    | 45  | 47        | 380             | 120         |
-
-Opportunity: 234 keywords where competitors rank but you don't
-```
-
-### Configuration
-
-```json
-{
-  "mcpServers": {
-    "ahrefs": {
-      "command": "npx",
-      "args": ["-y", "@anthropic/ahrefs-mcp-server"],
-      "env": {
-        "AHREFS_API_KEY": "your-api-key"
-      }
-    }
-  }
-}
-```
-
-**Setup requirements**:
-1. Ahrefs account with API access (Standard plan or higher)
-2. API key from Ahrefs dashboard
-
----
-
-## Semrush MCP
-
-### What It Enables
-
-| Feature | Without Semrush MCP | With Semrush MCP |
-|---------|-------------------|-----------------|
-| Keyword gap analysis | Not available | Side-by-side keyword overlap with competitors |
-| Position tracking | Not available | Daily rank tracking for target keywords |
-| Topic research | WebSearch only | Semrush Topic Research data |
-| Content audit | Quality-only scoring | Quality + traffic + keyword data |
-
-### Enhanced Workflows
-
-**`/blog strategy` with Semrush data**:
-
-Topic research backed by Semrush's keyword clustering:
-
-```
-Content Pillar: Kubernetes Monitoring
-| Topic Cluster      | Keywords | Total Volume | Avg KD | Gap Score |
-|-------------------|----------|-------------|--------|-----------|
-| Setup & Config     | 34       | 12,400      | 38     | High      |
-| Tools Comparison   | 22       | 8,900       | 52     | Medium    |
-| Best Practices     | 18       | 6,200       | 41     | High      |
-| Troubleshooting    | 45       | 15,100      | 29     | Low       |
-```
-
-### Configuration
-
-```json
-{
-  "mcpServers": {
-    "semrush": {
-      "command": "npx",
-      "args": ["-y", "@anthropic/semrush-mcp-server"],
-      "env": {
-        "SEMRUSH_API_KEY": "your-api-key"
-      }
-    }
-  }
-}
-```
 
 ---
 
@@ -541,10 +426,8 @@ Never commit API keys to version control. Use environment variables:
 
 ```bash
 # Add to ~/.bashrc or ~/.zshrc
-export AHREFS_API_KEY="your-key"
-export SEMRUSH_API_KEY="your-key"
-export GSC_CREDENTIALS_PATH="/path/to/credentials.json"
-export PAGESPEED_API_KEY="your-key"
+export DATAFORSEO_USERNAME="your-username"
+export DATAFORSEO_PASSWORD="your-password"
 ```
 
 Then reference them in settings:
@@ -552,11 +435,12 @@ Then reference them in settings:
 ```json
 {
   "mcpServers": {
-    "ahrefs": {
+    "dataforseo": {
       "command": "npx",
-      "args": ["-y", "@anthropic/ahrefs-mcp-server"],
+      "args": ["-y", "dataforseo-mcp-server"],
       "env": {
-        "AHREFS_API_KEY": "${AHREFS_API_KEY}"
+        "DATAFORSEO_USERNAME": "${DATAFORSEO_USERNAME}",
+        "DATAFORSEO_PASSWORD": "${DATAFORSEO_PASSWORD}"
       }
     }
   }
@@ -582,13 +466,13 @@ identify posts that need immediate attention:
 4. /blog calendar                    # Auto-prioritized update schedule
 ```
 
-### Competitor-Informed Content Strategy (Ahrefs + Strategy)
+### Competitor-Informed Content Strategy (DataForSEO + Strategy)
 
-Use Ahrefs data to ground your content strategy in competitive intelligence:
+Use DataForSEO data to ground your content strategy in competitive intelligence:
 
 ```
 1. /blog strategy "your-niche"      # Base strategy from analysis
-2. Ahrefs MCP provides:
+2. DataForSEO MCP provides:
    - Competitor keyword rankings
    - Content gap keywords
    - Backlink opportunities

@@ -165,7 +165,7 @@ Do not score AI Citation Readiness from these style diagnostics.
 
 When reviewing citations, verify against this tier system:
 - **Tier 1**: Google Search Central, .gov, .edu, international organizations, W3C
-- **Tier 2**: Ahrefs, SparkToro, Seer Interactive, BrightEdge, Princeton, Kevin Indig, Semrush
+- **Tier 2**: original practitioner or vendor studies with published methodology (for example SparkToro, Seer Interactive), Princeton, Kevin Indig
 - **Tier 3**: Search Engine Land, SEJ, Search Engine Roundtable, The Verge, Wired, TechCrunch
 - **Tier 4-5 (REJECT)**: Generic SEO blogs, affiliate sites, content mills, unsourced roundups
 

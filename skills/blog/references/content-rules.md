@@ -332,7 +332,7 @@ Study: Name the paper, institution, and year. Quote: Use quotation marks with sp
 | Tier | Examples | Trust |
 |------|----------|-------|
 | 1 - Primary Authority | Google Search Central, .gov, .edu, W3C | Highest |
-| 2 - Primary Data | Ahrefs, SparkToro, Seer, BrightEdge, Princeton GEO Paper | High |
+| 2 - Primary Data | Original studies with published methodology (SparkToro, Seer, Princeton GEO Paper) | High |
 | 3 - Trusted Journalism | Search Engine Land, SEJ, The Verge, Wired, TechCrunch | Good |
 | 4-5 - AVOID | SEO tool blogs (non-research), affiliate sites, content mills | Hurts E-E-A-T |
 

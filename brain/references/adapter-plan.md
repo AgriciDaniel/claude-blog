@@ -29,7 +29,7 @@ GEO citation audit JSON input types.
 - claude-blog quality report JSON from `scripts/analyze_blog.py`.
 - Blog delivery contract output from `scripts/blog_preflight.py`.
 - Google algorithm update ledger from `data/google-updates.json`.
-- Optional future exports from GSC, PSI, CrUX, GA4, DataForSEO, Ahrefs, and Firecrawl.
+- Optional future exports from GSC, PSI, CrUX, GA4, DataForSEO, and Firecrawl.
 
 ## Implemented Input Schema
 

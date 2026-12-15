@@ -122,7 +122,7 @@ Follow these five steps to improve your AI citation readiness:
 
 ## What Tools Should You Use?
 
-Several tools help monitor AI citations. Ahrefs, Semrush, and Google Search Console provide citation tracking.
+Several tools help monitor search and AI visibility. Google Search Console reports search performance, and DataForSEO reports AI mentions.
 
 ![AI Citation Dashboard](https://images.unsplash.com/photo-example.jpg)
 

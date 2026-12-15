@@ -104,14 +104,6 @@
       "supports_claims": [
         "web.dev defines TTFB as the time from starting navigation to when the first byte of the response arrives; it precedes FCP and LCP so slow server response can delay them, but it is not itself a Core Web Vital."
       ]
-    },
-    "ahrefs-api": {
-      "claims": [
-        "Ahrefs' developer documentation describes a REST API for keyword research, backlink analysis, rank tracking and brand-visibility monitoring, plus MCP, Data Studio connector and bot-analytics products; endpoint availability and plan limits require its API reference."
-      ],
-      "supports_claims": [
-        "Ahrefs' developer documentation describes a REST API for keyword research, backlink analysis, rank tracking and brand-visibility monitoring, plus MCP, Data Studio connector and bot-analytics products; endpoint availability and plan limits require its API reference."
-      ]
     }
   },
   "retired": [],
@@ -716,14 +708,6 @@
       "evidence_path": "outputs/source-review-2026-10-12/4dea98e47dc55b08.txt",
       "captured_excerpt_path": "references/evidence/2026-10-12/4dea98e47dc55b08.json",
       "captured_excerpt_sha256": "4b718eb9817dee019527f81de7568b5b58a3e73dce366f17be605edcbb581555"
-    },
-    "ahrefs-api": {
-      "normalized_content_sha256": "0963f19de21959a6d6dac64ae86141cfd39bcfcc56f7860f2a97ad1205aa796f",
-      "evidence_excerpt": "research keywords, analyze backlinks, track rankings, and monitor brand visibility",
-      "review_note": "Home page: the REST API section says 'research keywords, analyze backlinks, track rankings, and monitor brand visibility', and separate MCP, Data Studio, bot analytics and Ahrefs Connect sections exist. The 'backlinks, organic traffic, and domain metrics' wording belongs to the Data Studio Site Explorer connector, not the API, so the claim is reattributed.",
-      "evidence_path": "outputs/source-review-2026-10-12/201b49408fe7f7df.txt",
-      "captured_excerpt_path": "references/evidence/2026-10-12/201b49408fe7f7df.json",
-      "captured_excerpt_sha256": "7915f942957c2f3c41e3a009b953470055c4f1472db3ef2bcebc1454ba3a3684"
     },
     "firecrawl": {
       "normalized_content_sha256": "23d7c7bd3c81feab0af4e62c10fd79921e7f3c8190f9c2cde71ff70e755d470a",

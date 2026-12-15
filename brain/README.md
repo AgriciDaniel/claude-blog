@@ -10,7 +10,7 @@ Claude Blog Brain is an evidence-gated Obsidian brain for blog content creation,
 scores 98/100 with no critical failures or warnings after source review,
 adapter tests, vault lint, pipeline checks and disposable packaging checks.
 This is the Brain's internal readiness gate, not a ranking, API-operation or
-publication guarantee. The ledger contains 127 active reviewed records and
+publication guarantee. The ledger contains 126 active reviewed records and
 three retired records excluded from current advice. Its historical global
 verification date remains unchanged; per-source review dates govern freshness.
 The separate adapter regression run passes 23 tests on Python 3.11. Rerun the

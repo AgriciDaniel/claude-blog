@@ -79,7 +79,7 @@ When the topic resolves to a person who ships code, also resolve their GitHub us
 1. Search for current data: `[topic] study <current year> data statistics research` (year from the system date)
 2. Prioritize these source tiers:
    - **Tier 1**: Google Search Central, .gov, .edu, international organizations
-   - **Tier 2**: Ahrefs studies, SparkToro, Seer Interactive, BrightEdge, academic papers
+   - **Tier 2**: original practitioner or vendor studies with published methodology and sample size (for example SparkToro, Seer Interactive), academic papers
    - **Tier 3**: Search Engine Land, Search Engine Journal, The Verge, Wired
 3. For each statistic, record:
    - Exact value
@@ -247,7 +247,7 @@ When analyzing competition for content gaps:
 
 Verify every source against this system:
 - **Tier 1**: Google Search Central, .gov, .edu, W3C, international organizations
-- **Tier 2**: Ahrefs, SparkToro, Seer Interactive, BrightEdge, Semrush, academic papers
+- **Tier 2**: original practitioner or vendor studies with published methodology and sample size (for example SparkToro, Seer Interactive), academic papers
 - **Tier 3**: Search Engine Land, SEJ, The Verge, Wired, TechCrunch
 - **Tier 4-5 (REJECT)**: Generic SEO blogs, affiliate sites, content mills, unsourced roundups
 
