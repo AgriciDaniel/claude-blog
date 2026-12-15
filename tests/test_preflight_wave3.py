@@ -370,18 +370,24 @@ def test_gate_2_blocks_active_content(preflight, draft, name):
 
 
 def test_gate_2_blocks_script_inside_inline_svg_and_names_the_svg(preflight, draft):
+    # The golden draft keeps its inline SVG only when python-markdown renders it.
+    pytest.importorskip("markdown")
     _edit(_html(draft), "</svg>", '<script>steal()</script></svg>')
     result = _gate2(preflight, draft)
     assert _has(result, "<script> element inside inline SVG", "<svg>")
 
 
 def test_gate_2_blocks_event_handler_inside_inline_svg(preflight, draft):
+    # The golden draft keeps its inline SVG only when python-markdown renders it.
+    pytest.importorskip("markdown")
     _edit(_html(draft), "</svg>", '<rect id="r1" width="1" height="1" onload="x()"/></svg>')
     result = _gate2(preflight, draft)
     assert _has(result, "onload", "<rect#r1>", "inside inline SVG")
 
 
 def test_gate_2_blocks_svg_animation_that_targets_a_javascript_url(preflight, draft):
+    # The golden draft keeps its inline SVG only when python-markdown renders it.
+    pytest.importorskip("markdown")
     _edit(_html(draft), "</svg>", '<a><set attributeName="href" to="javascript:alert(1)"/></a></svg>')
     assert _has(_gate2(preflight, draft), "javascript: URL", 'to="javascript:alert(1)"')
 

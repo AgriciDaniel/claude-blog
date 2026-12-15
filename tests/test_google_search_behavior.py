@@ -28,6 +28,8 @@ def preflight():
 
 @pytest.fixture(scope="module")
 def gsc_inspect():
+    # gsc_inspect exits at import time without the optional `google` extra.
+    pytest.importorskip("googleapiclient.discovery")
     sys.path.insert(0, str(GSC_SCRIPT_DIR))
     try:
         spec = importlib.util.spec_from_file_location(

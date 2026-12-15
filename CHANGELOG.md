@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Tests skip cleanly without optional libraries**: tests that need python-markdown, the Google API clients or Patchright now skip when the library is missing, so `pytest tests/` passes on a fresh checkout. The `test` and `windows-test` CI jobs set the new `CLAUDE_BLOG_REQUIRE_DEV_DEPS=1` (see `tests/conftest.py`), which turns skips for a missing `dev` extra library back into failures, including module-level skips at collection, so a broken `.[dev]` install cannot hide them. Patchright skips stay covered by the existing `CLAUDE_BLOG_REQUIRE_BROWSER=1`.
 - **CI: `actions/setup-python` 7.0.0 -> 7.1.0**: every workflow, including the vendored `brain/` one, now pins the reviewed v7.1.0 commit SHA (`6d4fd22`), and `tests/test_release_safeguards.py` enforces the new pin. Supersedes Dependabot's #116, which bumped the workflows without the pin test or the version comments.
 
 ## [2.4.0] - 2026-12-02

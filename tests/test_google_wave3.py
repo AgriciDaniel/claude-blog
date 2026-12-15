@@ -31,7 +31,21 @@ FAKE_KEY = "AI" + "za" + "FAKE" * 8 + "abc"  # AIza + 35 characters
 SHORT_KEY = "fake-short-key"
 
 
+# Scripts that exit at import time when their optional Google client library is
+# missing (the `google` extra, installed by `pip install -e ".[dev]"`). Their
+# tests skip without it instead of failing, as the YouTube tests already do.
+OPTIONAL_CLIENT = {
+    "gsc_query": "googleapiclient.discovery",
+    "gsc_inspect": "googleapiclient.discovery",
+    "indexing_notify": "googleapiclient.discovery",
+    "youtube_search": "googleapiclient.discovery",
+    "ga4_report": "google.analytics.data_v1beta",
+}
+
+
 def load_script(name, monkeypatch, alias=None):
+    if name in OPTIONAL_CLIENT:
+        pytest.importorskip(OPTIONAL_CLIENT[name])
     monkeypatch.syspath_prepend(str(SCRIPTS))
     spec = importlib.util.spec_from_file_location(alias or "wave3_" + name, SCRIPTS / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
