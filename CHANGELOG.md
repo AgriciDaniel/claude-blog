@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **CI: `actions/setup-python` 7.0.0 -> 7.1.0**: every workflow, including the vendored `brain/` one, now pins the reviewed v7.1.0 commit SHA (`6d4fd22`), and `tests/test_release_safeguards.py` enforces the new pin. Supersedes Dependabot's #116, which bumped the workflows without the pin test or the version comments.
+
 ## [2.4.0] - 2026-12-02
 
 ### Breaking Changes
