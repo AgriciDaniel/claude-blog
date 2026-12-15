@@ -333,7 +333,8 @@ https://developers.google.com/search/docs/crawling-indexing/canonicalization-tro
 ## Google Ads Keyword Planning
 
 Google Ads API moved to a twice-monthly release cadence with v26 (October 14,
-2026), v26.1 (October 28, 2026), and v26.2 (November 11, 2026). v25.x remains
+2026), v26.1 (October 28, 2026), v26.2 (November 11, 2026), and v26.3 (December 9,
+2026). v25.x remains
 supported through August 2027 and v26.x through November 2027. Verify minimum
 Python client-library versions on the sunset-dates page before bumping pins.
 

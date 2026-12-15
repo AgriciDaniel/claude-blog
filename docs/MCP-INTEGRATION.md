@@ -260,9 +260,10 @@ claude mcp add --transport http dataforseo https://mcp.dataforseo.com/http \
 
 ---
 
-## Additional MCP Integrations (Google)
+## Built-in Google Integrations
 
-These free Google MCP servers add first-party data alongside DataForSEO.
+`/blog google` adds free first-party data from Google alongside DataForSEO. It
+needs your own Google credentials, but no MCP server.
 
 ## Google Search Console (built in)
 
@@ -270,10 +271,9 @@ These free Google MCP servers add first-party data alongside DataForSEO.
 
 | Feature | Without Search Console | With Search Console |
 |---------|----------------|--------------|
-| Content decay detection | Manual check | Automated: flags posts with 20%+ QoQ traffic decline |
+| Content decay detection | Manual check | Clicks and impressions per page, to compare between periods |
 | Keyword tracking | Not available | Live keyword rankings and CTR data |
 | Query analysis | Not available | Actual search queries driving traffic |
-| AI Overview impact | Not available | CTR changes when AI Overviews appear |
 | Freshness scheduling | Time-based (30 days) | Data-driven (based on actual performance drops) |
 
 ### Enhanced Workflows
@@ -483,9 +483,9 @@ Validate both content quality and technical readiness for AI crawlers:
 
 ```
 1. /blog geo content/blog/post.mdx  # Content-level GEO audit
-2. PageSpeed MCP provides:
-   - TTFB measurement (must be < 200ms)
-   - JavaScript rendering check
+2. /blog google pagespeed <url> provides:
+   - Server response time (target < 200ms)
+   - Lighthouse performance score
    - Core Web Vitals scores
 3. Combined report covers:
    - Content optimization (answer-first, freshness, FAQ)

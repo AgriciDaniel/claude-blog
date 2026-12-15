@@ -205,7 +205,7 @@ report the review as unverified and do not generate a review or rating.
 ## Google Ads API Currentness
 
 Google Ads API moved to a twice-monthly release cadence with v26 (2026-10-14),
-v26.1 (2026-10-28), and v26.2 (2026-11-11); v25.x remains supported until
+v26.1 (2026-10-28), v26.2 (2026-11-11), and v26.3 (2026-12-09); v25.x remains supported until
 August 2027 and v26.x until November 2027. Check Google's release notes
 and support table together before changing a versioned path or client library.
 The repository's existing Python client constraint may lag the current client

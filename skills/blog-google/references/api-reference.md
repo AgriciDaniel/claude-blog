@@ -219,8 +219,8 @@ from seeds), **GenerateKeywordHistoricalMetrics** (volume for specific keywords)
 **GenerateKeywordForecastMetrics** (future projections). Returns volume, competition, CPC bids.
 
 **Current API version guidance:** Google Ads API moved to a twice-monthly
-release cadence with v26 (2026-10-14), v26.1 (2026-10-28), and v26.2
-(2026-11-11); v25.x remains supported until August 2027 and v26.x until
+release cadence with v26 (2026-10-14), v26.1 (2026-10-28), v26.2
+(2026-11-11), and v26.3 (2026-12-09); v25.x remains supported until August 2027 and v26.x until
 November 2027. Check the release notes and support table together before
 changing a client or versioned path. The repository's existing client
 constraint may lag the current Python package, so validate Keyword Plan

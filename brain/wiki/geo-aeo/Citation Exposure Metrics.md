@@ -18,7 +18,7 @@ The Google `llms.txt` clarification (`g-update-2026-06-15-llms-txt-clarified-as-
 
 ### Metrics This Note Counts
 
-Count only the fields the selected data source can provide. The Search Console generative AI report lane counts impressions with page or URL, country, device, and date fields under `g-genai-reports`; query and click analysis belongs to classic Search Console via `g-gsc-api` or to an owner-supplied export with provenance.
+Count only the fields the selected data source can provide. The Search Console generative AI report lane counts impressions and, since December 1, 2026, clicks and CTR, with page or URL, country, device, and date fields under `g-genai-reports`; query analysis belongs to classic Search Console via `g-gsc-api` or to an owner-supplied export with provenance.
 
 ### Metrics This Note Refuses
 
@@ -48,7 +48,7 @@ Do not count "AI optimized" badges, llms.txt existence, unverified screenshots, 
 
 A reviewer samples three queries for one guide and observes an AI Overview citation on only one capture. The metric row remains "observed citation" because `g-ai-features` supports feature context, not repeatability or trend interpretation.
 
-The property owner later provides a Search Console generative AI export. The packet adds surface, page or URL, country, device, date range, and impressions under the first-party lane using `g-genai-reports`, while queries, clicks, CTR, and position stay in the `g-gsc-api` lane unless an owner-supplied AI export documents those fields.
+The property owner later provides a Search Console generative AI export. The packet adds surface, page or URL, country, device, date range, impressions, clicks, and CTR under the first-party lane using `g-genai-reports`, while queries and position stay in the `g-gsc-api` lane unless an owner-supplied AI export documents those fields.
 
 If GA4 export is supplied, post-click engagement is reported after canonical URL matching. `g-ga4-data` supports the GA4 reporting surface, but it does not identify which answer surface created a visit without clean source and medium evidence.
 
