@@ -22,8 +22,8 @@ platforms.
               |                 |                  |
               v                 v                  v
   +-----------------+  +----------------+  +------------------+
-  | DataForSEO MCP  |  | Individual     |  | Custom MCP       |
-  | (Recommended)   |  | MCP Servers    |  | Servers          |
+  | DataForSEO MCP  |  | Built-in       |  | Custom MCP       |
+  | (Recommended)   |  | Google tools   |  | Servers          |
   |                 |  |                |  |                  |
   | - SERP data     |  | - GSC          |  | - Analytics      |
   | - Keywords      |  | - PageSpeed    |  | - CMS APIs       |
@@ -264,11 +264,11 @@ claude mcp add --transport http dataforseo https://mcp.dataforseo.com/http \
 
 These free Google MCP servers add first-party data alongside DataForSEO.
 
-## Google Search Console MCP
+## Google Search Console (built in)
 
 ### What It Enables
 
-| Feature | Without GSC MCP | With GSC MCP |
+| Feature | Without Search Console | With Search Console |
 |---------|----------------|--------------|
 | Content decay detection | Manual check | Automated: flags posts with 20%+ QoQ traffic decline |
 | Keyword tracking | Not available | Live keyword rankings and CTR data |
@@ -307,22 +307,14 @@ Freshness Update Queue (Data-Driven)
 | blog-writing-tips  | 30 days ago | +5% QoQ        | Low      |
 ```
 
-### Configuration
+### Setup
 
-Add the GSC MCP server to your Claude Code settings (`~/.claude/settings.json`):
+No MCP server is needed. Search Console access is built into `claude-blog`:
 
-```json
-{
-  "mcpServers": {
-    "google-search-console": {
-      "command": "npx",
-      "args": ["-y", "@anthropic/gsc-mcp-server"],
-      "env": {
-        "GSC_CREDENTIALS_PATH": "/path/to/credentials.json"
-      }
-    }
-  }
-}
+```
+/blog google setup            # check or configure credentials
+/blog google gsc <property>   # clicks, impressions, CTR and position
+/blog google inspect <url>    # index status of one URL
 ```
 
 **Setup requirements**:
@@ -330,15 +322,19 @@ Add the GSC MCP server to your Claude Code settings (`~/.claude/settings.json`):
 2. OAuth credentials or service account key
 3. Site verified in Google Search Console
 
+Earlier versions of this guide named an npm package, `@anthropic/gsc-mcp-server`,
+that does not exist. If you added a `google-search-console` entry for it under
+`mcpServers`, remove that entry.
+
 ---
 
-## PageSpeed Insights MCP
+## PageSpeed Insights (built in)
 
 ### What It Enables
 
-| Feature | Without PSI MCP | With PSI MCP |
+| Feature | Without PageSpeed | With PageSpeed |
 |---------|----------------|-------------|
-| Core Web Vitals | Not available | LCP, FID, CLS, INP measurements |
+| Core Web Vitals | Not available | LCP, CLS, INP measurements |
 | TTFB monitoring | Not available | Server response time (critical for AI crawlers) |
 | Performance scoring | Not available | Lighthouse performance score |
 | AI crawl readiness | Manual check | Automated TTFB < 200ms verification |
@@ -361,25 +357,23 @@ AI Crawler Readiness
 Your pages are accessible to AI crawlers (GPTBot, ClaudeBot, PerplexityBot).
 ```
 
-### Configuration
+### Setup
 
-```json
-{
-  "mcpServers": {
-    "pagespeed": {
-      "command": "npx",
-      "args": ["-y", "@anthropic/pagespeed-mcp-server"],
-      "env": {
-        "PAGESPEED_API_KEY": "your-google-api-key"
-      }
-    }
-  }
-}
+No MCP server is needed. PageSpeed Insights is built into `claude-blog`:
+
+```
+/blog google setup              # check or configure the API key
+/blog google pagespeed <url>    # Lighthouse scores plus real-user data
+/blog google crux <url>         # real-user data only
 ```
 
 **Setup requirements**:
 1. Google Cloud project with PageSpeed Insights API enabled
 2. API key from Google Cloud Console
+
+Earlier versions of this guide named an npm package,
+`@anthropic/pagespeed-mcp-server`, that does not exist. If you added a
+`pagespeed` entry for it under `mcpServers`, remove that entry.
 
 ---
 
@@ -458,7 +452,7 @@ identify posts that need immediate attention:
 
 ```
 1. /blog audit content/blog/        # Quality scores for all posts
-2. GSC MCP provides traffic data    # QoQ traffic changes
+2. /blog google gsc <property>      # QoQ traffic changes
 3. Combined report identifies:
    - High quality but declining traffic  --> needs freshness update
    - Low quality and declining traffic   --> needs full rewrite

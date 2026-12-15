@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "last_verified": "2026-12-02",
+  "last_verified": "2026-12-15",
   "policy": "Only Google-supported facts in verified[] may inform guidance. Event timing never proves site impact. Product announcements never become ranking factors. Source conflicts remain explicit. Unverified entries are research leads and must never change scoring, gates, or recommendations.",
   "source_watch": [
     {
@@ -41,6 +41,139 @@
     }
   ],
   "verified": [
+    {
+      "id": "quality-rater-guidelines-2026-12-10",
+      "event_date": "2026-12-10",
+      "title": "Search Quality Rater Guidelines revised",
+      "source_url": "https://guidelines.raterhub.com/searchqualityevaluatorguidelines.pdf",
+      "category": "content-guidance",
+      "applicability": "all-sites",
+      "affected_components": [
+        "blog-geo",
+        "blog-audit",
+        "blog-write"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google published the December 10, 2026 revision (189 pages). Its change log lists clearer guidance on query interpretation and intent, Needs Met guidance for multi-part queries, and Page Quality guidance for outdated content and mildly misleading content. Trust remains the most important member of the E-E-A-T family. Rater guidelines describe how raters assess results; they are not ranking factors."
+    },
+    {
+      "id": "search-docs-explicit-video-fetch-2026-12-09",
+      "event_date": "2026-12-09",
+      "title": "Explicit video fetch guidance updated",
+      "source_url": "https://developers.google.com/search/docs/specialty/explicit/guidelines",
+      "additional_source_urls": [
+        "https://developers.google.com/search/updates"
+      ],
+      "category": "crawling-indexing",
+      "applicability": "sites-hosting-explicit-video",
+      "affected_components": [
+        "blog-seo-check"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google clarified that sites hosting a significant amount of explicit video without crawlable video files may be demoted across all explicit pages in web and video results. It does not apply to ordinary blogs."
+    },
+    {
+      "id": "google-ads-api-v26-3-2026-12-09",
+      "event_date": "2026-12-09",
+      "title": "Google Ads API v26.3 released",
+      "source_url": "https://developers.google.com/google-ads/api/docs/release-notes",
+      "additional_source_urls": [
+        "https://developers.google.com/google-ads/api/docs/sunset-dates"
+      ],
+      "category": "api-currentness",
+      "applicability": "google-ads-keyword-planner-users",
+      "affected_components": [
+        "blog-google"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google released Ads API v26.3 on December 9, 2026, a minor version without breaking changes. Check client-library minimum versions and run offline compatibility tests before upgrading."
+    },
+    {
+      "id": "ranking-december-2026-spam",
+      "event_date": "2026-12-08",
+      "title": "December 2026 spam update",
+      "source_url": "https://status.search.google.com/incidents/heo3hA3QQ3rnMjqxFW5z",
+      "additional_source_urls": [
+        "https://status.search.google.com/incidents.json"
+      ],
+      "category": "ranking-update",
+      "applicability": "all-sites",
+      "affected_components": [
+        "blog-audit",
+        "blog-google"
+      ],
+      "evidence_status": "confirmed-event-pending-impact",
+      "summary": "Google rolled out a global, all-language spam update from December 8 to December 9, 2026. The event does not identify targets or establish site-level impact. Collect one full post-rollout week, so December 16 or later, before comparison."
+    },
+    {
+      "id": "favorites-button-labels-2026-12-04",
+      "event_date": "2026-12-04",
+      "title": "Favorites button labels and attribute",
+      "source_url": "https://developers.google.com/search/docs/appearance/favorites",
+      "additional_source_urls": [
+        "https://developers.google.com/search/updates"
+      ],
+      "category": "search-appearance",
+      "applicability": "publishers-using-favorites",
+      "affected_components": [
+        "blog-strategy",
+        "blog-repurpose"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google documented data-label options (default, source, creator) and a new google-favorites-btn attribute for the Add to favorites button. Existing google-add-preferred-source-btn buttons keep working."
+    },
+    {
+      "id": "search-docs-ai-features-consolidated-2026-12-02",
+      "event_date": "2026-12-02",
+      "title": "AI features page folded into the AI optimization guide",
+      "source_url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+      "additional_source_urls": [
+        "https://developers.google.com/search/updates"
+      ],
+      "category": "search-appearance",
+      "applicability": "all-sites",
+      "affected_components": [
+        "blog-geo",
+        "blog-google"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google removed the AI features and your website page, which now redirects to the AI optimization guide. The guide gained sections on controlling how content appears in generative AI features and on identifying Search traffic in your own analytics."
+    },
+    {
+      "id": "search-console-gen-ai-reporting-2026-12-01",
+      "event_date": "2026-12-01",
+      "title": "New generative AI reporting in Search Console",
+      "source_url": "https://developers.google.com/search/blog/2026/12/search-generative-ai-insights",
+      "additional_source_urls": [
+        "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
+        "https://developers.google.com/search/updates"
+      ],
+      "category": "search-console",
+      "applicability": "properties-with-generative-ai-reports",
+      "affected_components": [
+        "blog-google",
+        "blog-audit"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google documented new Search Console reporting: clicks and CTR in the generative AI performance reports, AI query groups and impression share in the Insights report, generative AI reporting for platform properties, and property groups."
+    },
+    {
+      "id": "preferred-sources-renamed-favorites-2026-12-01",
+      "event_date": "2026-12-01",
+      "title": "Preferred sources renamed to favorites",
+      "source_url": "https://developers.google.com/search/docs/appearance/favorites",
+      "additional_source_urls": [
+        "https://developers.google.com/search/updates"
+      ],
+      "category": "search-appearance",
+      "applicability": "publishers-using-favorites",
+      "affected_components": [
+        "blog-strategy",
+        "blog-repurpose"
+      ],
+      "evidence_status": "confirmed",
+      "summary": "Google unified preferred sources in Search and follows on Search profiles and Discover under the name favorites. Standard JavaScript buttons update their branding automatically; custom assets and deeplinks should change their wording to Add to favorites."
+    },
     {
       "id": "ranking-december-2026-core-preannouncement",
       "event_date": "2026-11-24",

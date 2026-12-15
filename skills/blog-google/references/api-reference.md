@@ -110,7 +110,7 @@ Each row: `keys[]`, `clicks`, `impressions`, `ctr`, `position`.
   UI views. Google's August 31 update says they rolled out to all websites
   worldwide. They are not an extra `type` or
   `searchAppearance` value documented for this endpoint. Do not synthesize
-  clicks or queries for those reports or claim this API isolates AI Overviews
+  clicks or queries from those reports or claim this API isolates AI Overviews
   and AI Mode.
 - Google's July 29 Search Central announcement says Instagram, TikTok, X, and
   YouTube platform properties are globally available, while the current Help

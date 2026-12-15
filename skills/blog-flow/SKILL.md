@@ -13,7 +13,7 @@ license: MIT
 compatibility: Requires Claude Code and Python 3.11.5+ for the sync script
 metadata:
   author: AgriciDaniel
-  version: "2.4.0"
+  version: "2.4.1"
   category: blog
 ---
 

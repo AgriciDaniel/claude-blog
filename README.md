@@ -91,7 +91,7 @@ Download and run on Unix and macOS, with the digest check:
 
 ```bash
 curl -fsSL -o install.sh https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.sh
-echo "1e006ae2c384a69759350624638d614eb96b8ea6b5824e071c6757eb085a9092  install.sh" | sha256sum -c
+echo "ba43c0ad679fa98a8037b9681324172d5eb34468eb93ae1e62311be1152eab6c  install.sh" | sha256sum -c
 CLAUDE_BLOG_REF=<commit-sha-or-release-tag> bash install.sh
 ```
 
@@ -103,7 +103,7 @@ irm https://raw.githubusercontent.com/AgriciDaniel/claude-blog/main/install.ps1 
 pwsh -File ./install.ps1
 ```
 
-Integrity is only as pinned as `CLAUDE_BLOG_REF`. Each digest is the SHA-256 of that one file with CRLF line endings normalized to LF, the form `raw.githubusercontent.com` serves (`install.sh`: the digest above; `install.ps1`: `3456c743c963e22a6d09bcb1db0eecab2d6f858d2a19543f0f09abb823b612d0`). The digests do not cover the code that does the work: the wrapper clones the repository at `CLAUDE_BLOG_REF` and hands over to that revision's own installer. A branch such as `main` moves, a tag can be re-pointed by whoever controls the repository, and a full commit SHA cannot. Pin a commit SHA you reviewed.
+Integrity is only as pinned as `CLAUDE_BLOG_REF`. Each digest is the SHA-256 of that one file with CRLF line endings normalized to LF, the form `raw.githubusercontent.com` serves (`install.sh`: the digest above; `install.ps1`: `2769c50b5b693614199f8911aa5fbd84967fd9f712b72eeabdc467df5b6f4f59`). The digests do not cover the code that does the work: the wrapper clones the repository at `CLAUDE_BLOG_REF` and hands over to that revision's own installer. A branch such as `main` moves, a tag can be re-pointed by whoever controls the repository, and a full commit SHA cannot. Pin a commit SHA you reviewed.
 
 Do not install or uninstall from the `v2.2.0` tag: its `uninstall.sh` deletes whole `blog` and `blog-*` skill folders, including files you added. The safe installer starts at `v2.3.0`. It never uses `sudo`, backs up any file it replaces to `~/.claude/claude-blog-backups/<timestamp>/`, and stops with recovery steps if it finds a managed file you edited.
 
@@ -361,7 +361,7 @@ Claude Blog runs inside Claude Code, so your drafts are sent to Claude, the same
 
 ## What's new
 
-**v2.4.0** trims every skill under 19,000 characters, enforces structured Gate 4 `review-verdict:v1` verdicts and `--allow-paid` on paid TTS and NLP APIs, adds data-driven multilingual scoring (`en`, `id`, `tr`, `fr`, `es`, `pt`, `ru`, `uk`; #108, #89) and calibrated analyzer checks, upgrades `requires-python` to `>=3.11.5` and `soupsieve` (#109) plus `oauthlib`/`opentelemetry-api`, fixes Windows binary I/O (#105), adds Google November 2026 currentness and content-update lifecycle rules (#88), adds opt-in `--with-presentation` installer support, and removes the discontinued `blog-studio` marketplace entry (#110) so the repo ships cleanly as a single plugin. **v2.3.2** made paid image calls opt-in in code; **v2.3.0** brought the safe standalone installer. Full notes in the [changelog](CHANGELOG.md).
+**v2.4.1** makes DataForSEO the only paid SEO data service in the integration guide, replaces two Google setup sections that named packages that do not exist with the built-in `/blog google` commands, refreshes the Google update ledger to December 15, 2026, and updates `filelock` to clear its security advisories. **v2.4.0** trims every skill under 19,000 characters, enforces structured Gate 4 `review-verdict:v1` verdicts and `--allow-paid` on paid TTS and NLP APIs, adds data-driven multilingual scoring (`en`, `id`, `tr`, `fr`, `es`, `pt`, `ru`, `uk`; #108, #89) and calibrated analyzer checks, upgrades `requires-python` to `>=3.11.5` and `soupsieve` (#109) plus `oauthlib`/`opentelemetry-api`, fixes Windows binary I/O (#105), adds Google November 2026 currentness and content-update lifecycle rules (#88), adds opt-in `--with-presentation` installer support, and removes the discontinued `blog-studio` marketplace entry (#110) so the repo ships cleanly as a single plugin. **v2.3.2** made paid image calls opt-in in code; **v2.3.0** brought the safe standalone installer. Full notes in the [changelog](CHANGELOG.md).
 
 ## More from the same family
 

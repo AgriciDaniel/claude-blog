@@ -25,7 +25,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ClaudeBlogVersion = "2.4.0"
+$ClaudeBlogVersion = "2.4.1"
 
 function Write-Color($Color, $Text) { Write-Host $Text -ForegroundColor $Color }
 

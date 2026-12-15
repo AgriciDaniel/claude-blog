@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-15
+
+### Security
+
+- Upgrade `filelock` (`4.2.4 -> 4.3.3`) in `uv.lock`, clearing its open Dependabot alerts. It is only used by optional extras and the development setup.
+
+### Fixed
+
+- **Google setup in `docs/MCP-INTEGRATION.md`**: the Search Console and PageSpeed sections told you to run `@anthropic/gsc-mcp-server` and `@anthropic/pagespeed-mcp-server`. Neither package exists on npm. Both sections now use the built-in `/blog google` commands, which need no MCP server. If you added either entry under `mcpServers`, remove it.
+- **Google currentness**: the ledger is re-checked against the official sources on 2026-12-15, which the weekly `Google currentness` job had been asking for. New entries: the December 2026 spam update (December 8 to 9), the December 10 Quality Rater Guidelines revision, the AI features page folded into the AI optimization guide, preferred sources renamed to favorites, clicks and CTR in the Search Console generative AI reports, and Google Ads API v26.3. The `blog` and `blog-google` references now match, including that the generative AI reports do show clicks.
+
 ### Changed
 
 - **DataForSEO is the only paid SEO data integration documented**: `docs/MCP-INTEGRATION.md` no longer includes the Ahrefs and Semrush MCP setup sections, their `AHREFS_API_KEY` / `SEMRUSH_API_KEY` environment lines, or the Ahrefs strategy workflow. The competitor strategy workflow now uses DataForSEO, the environment variable example uses DataForSEO, the remote server command no longer breaks on long credentials, and the Google Search Console and PageSpeed servers are listed as additional Google integrations. `/blog cluster` now points to `/blog google keywords` or DataForSEO for exact search volumes, and the roadmap no longer lists other SEO data MCP integrations. If you configured an `ahrefs` or `semrush` entry under `mcpServers` from the old guide, claude-blog never read it; remove it from `~/.claude/settings.json` if you no longer use it.
