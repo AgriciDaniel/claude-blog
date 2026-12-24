@@ -9,6 +9,7 @@ description: >
 tools:
   - WebSearch
   - WebFetch
+omitClaudeMd: true
 ---
 
 ## Trusted bundled inputs
