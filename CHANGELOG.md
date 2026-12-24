@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Agents start without the consumer's `CLAUDE.md`**: all five agents set `omitClaudeMd: true`, so user, project, and local `CLAUDE.md` files no longer load into them. Their prompts already name the agent prompt and the task brief as the source of instructions, and `blog-researcher` is meant to hold no private local data next to its web tools. It also removes that file's token cost from every agent launch. If an agent relied on a rule in your `CLAUDE.md`, put brand rules in `BRAND.md` or `VOICE.md` (`/blog brand init`), or ask for the rule in your request so the orchestrator adds it to the brief. Managed policy files still load. Supported since Claude Code 2.1.271 ([subagent docs](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup)).
+
 ## [2.4.1] - 2026-12-15
 
 ### Security
