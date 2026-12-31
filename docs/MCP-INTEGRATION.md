@@ -37,67 +37,6 @@ platforms.
 
 ---
 
-## Nano Banana MCP - AI Image Generation (Legacy / Deprecated Route)
-
-> **Important (2026-06-25 shutdown):** The pinned `@ycse/nanobanana-mcp@1.1.1`
-> package only accepts preview model IDs (`gemini-3.1-flash-image-preview` and
-> `gemini-3-pro-image-preview`) that Google shut down on 2026-06-25. For active
-> Gemini image generation, use the direct API path (`scripts/generate_hero.py`
-> with `GOOGLE_AI_API_KEY` and `--allow-paid`, default model
-> `gemini-nano-banana-2.1`). Keep the legacy MCP setup below only if testing an
-> upgraded MCP server that supports stable model IDs.
-
-**When an active image generation path is configured**, `/blog write` and `/blog rewrite` can generate custom hero images,
-inline illustrations, and social preview cards via Gemini, in addition to stock
-photo sourcing from Pixabay/Unsplash/Pexels.
-
-### What It Enables
-
-| Feature | Without nanobanana-mcp | With nanobanana-mcp |
-|---------|----------------------|---------------------|
-| Hero/cover images | Stock photos only | Stock photos + AI-generated custom images |
-| Inline illustrations | Stock photos only | Stock photos + topic-specific AI illustrations |
-| OG/social cards | Stock photo crop | Custom AI-generated social preview images |
-| Image editing | Not available | Edit existing blog images (crop, enhance, restyle) |
-| Standalone use | Not available | `/blog image generate <idea>` for any image need |
-
-### Configuration
-
-The setup script writes to Claude Code's user-private global settings by
-default (safer; never reaches git). To use project-local `.mcp.json`, opt in
-with `--project` (the script will refuse to write a literal key into a
-tracked file).
-
-```bash
-# Recommended: writes ~/.claude/settings.json (user-private, mode 0600)
-python3 skills/blog-image/scripts/setup_image_mcp.py --key-file /path/to/key.txt   # or omit for an interactive prompt
-
-# Project-local (env-expansion only, NEVER stores literal key)
-python3 skills/blog-image/scripts/setup_image_mcp.py --key-file /path/to/key.txt --project
-# Then export the key in your shell so the env-expansion resolves:
-export GOOGLE_AI_API_KEY="your-key-from-aistudio.google.com"
-```
-
-Create an API key at: https://aistudio.google.com/apikey (image generation is billed on the Gemini API paid tier)
-
-> **Security**: `.mcp.json` is gitignored as of 2026-04-27. A tracked
-> `.mcp.example.json` template lives alongside. The setup script pins the
-> nanobanana-mcp package version (`@ycse/nanobanana-mcp@1.1.1`) to mitigate
-> supply-chain risk on `npx -y` auto-update.
-
-### Verify Setup
-
-```bash
-python3 skills/blog-image/scripts/validate_image_setup.py
-```
-
-### Requirements
-
-- Node.js 18+ (for `npx`)
-- Google AI API key with access to the selected model. Quotas vary by model, project and tier; check [active limits in AI Studio](https://ai.google.dev/gemini-api/docs/rate-limits) before a run (reviewed 2026-10-07).
-
----
-
 ## DataForSEO MCP (Recommended)
 
 **DataForSEO is the recommended MCP integration for `claude-blog`.** It provides
@@ -254,9 +193,70 @@ claude mcp add --transport http dataforseo https://mcp.dataforseo.com/http \
 
 ### Setup Requirements
 
-1. [DataForSEO account](https://dataforseo.com/) with API credentials
+1. [DataForSEO account](https://l.dataforseo.com/4wk8EMo) with API credentials (paid partnership)
 2. Node.js 18+ (for `npx dataforseo-mcp-server`)
 3. API username and password from the DataForSEO dashboard
+
+---
+
+## Nano Banana MCP - AI Image Generation (Legacy / Deprecated Route)
+
+> **Important (2026-06-25 shutdown):** The pinned `@ycse/nanobanana-mcp@1.1.1`
+> package only accepts preview model IDs (`gemini-3.1-flash-image-preview` and
+> `gemini-3-pro-image-preview`) that Google shut down on 2026-06-25. For active
+> Gemini image generation, use the direct API path (`scripts/generate_hero.py`
+> with `GOOGLE_AI_API_KEY` and `--allow-paid`, default model
+> `gemini-nano-banana-2.1`). Keep the legacy MCP setup below only if testing an
+> upgraded MCP server that supports stable model IDs.
+
+**When an active image generation path is configured**, `/blog write` and `/blog rewrite` can generate custom hero images,
+inline illustrations, and social preview cards via Gemini, in addition to stock
+photo sourcing from Pixabay/Unsplash/Pexels.
+
+### What It Enables
+
+| Feature | Without nanobanana-mcp | With nanobanana-mcp |
+|---------|----------------------|---------------------|
+| Hero/cover images | Stock photos only | Stock photos + AI-generated custom images |
+| Inline illustrations | Stock photos only | Stock photos + topic-specific AI illustrations |
+| OG/social cards | Stock photo crop | Custom AI-generated social preview images |
+| Image editing | Not available | Edit existing blog images (crop, enhance, restyle) |
+| Standalone use | Not available | `/blog image generate <idea>` for any image need |
+
+### Configuration
+
+The setup script writes to Claude Code's user-private global settings by
+default (safer; never reaches git). To use project-local `.mcp.json`, opt in
+with `--project` (the script will refuse to write a literal key into a
+tracked file).
+
+```bash
+# Recommended: writes ~/.claude/settings.json (user-private, mode 0600)
+python3 skills/blog-image/scripts/setup_image_mcp.py --key-file /path/to/key.txt   # or omit for an interactive prompt
+
+# Project-local (env-expansion only, NEVER stores literal key)
+python3 skills/blog-image/scripts/setup_image_mcp.py --key-file /path/to/key.txt --project
+# Then export the key in your shell so the env-expansion resolves:
+export GOOGLE_AI_API_KEY="your-key-from-aistudio.google.com"
+```
+
+Create an API key at: https://aistudio.google.com/apikey (image generation is billed on the Gemini API paid tier)
+
+> **Security**: `.mcp.json` is gitignored as of 2026-04-27. A tracked
+> `.mcp.example.json` template lives alongside. The setup script pins the
+> nanobanana-mcp package version (`@ycse/nanobanana-mcp@1.1.1`) to mitigate
+> supply-chain risk on `npx -y` auto-update.
+
+### Verify Setup
+
+```bash
+python3 skills/blog-image/scripts/validate_image_setup.py
+```
+
+### Requirements
+
+- Node.js 18+ (for `npx`)
+- Google AI API key with access to the selected model. Quotas vary by model, project and tier; check [active limits in AI Studio](https://ai.google.dev/gemini-api/docs/rate-limits) before a run (reviewed 2026-10-07).
 
 ---
 
