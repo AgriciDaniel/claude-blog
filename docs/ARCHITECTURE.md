@@ -159,6 +159,15 @@ and `agents/blog-translator.md`).
 Agents are defined as markdown files with YAML frontmatter specifying their
 name, description, and available tools.
 
+Every agent sets `omitClaudeMd: true`, so it starts without the user, project,
+and local `CLAUDE.md` files. Its instructions are its own prompt and the
+orchestrator's task brief. Brand rules reach it as fenced `BRAND.md` and
+`VOICE.md` context; a `CLAUDE.md` rule an agent needs must be restated in that
+brief. Managed policy files still load, and so do path-scoped rules and a
+subdirectory's `CLAUDE.md` when the agent reads files there
+([subagent docs](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup)).
+Claude Code supports the field since 2.1.271.
+
 ### 4. Reference Files (22)
 
 **Location**: `skills/blog/references/*.md`
@@ -436,7 +445,7 @@ Platform detection affects:
 ### Adding a New Agent
 
 1. Create `agents/blog-<role>.md` with YAML frontmatter
-2. Define the tool set (keep it minimal for the role)
+2. Define the tool set (keep it minimal for the role) and set `omitClaudeMd: true`
 3. Reference the agent from sub-skills that need it
 
 ### Adding a New Reference

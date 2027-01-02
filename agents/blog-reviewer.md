@@ -10,6 +10,7 @@ tools:
   - Grep
   - Glob
 effort: high
+omitClaudeMd: true
 ---
 
 ## Trusted bundled inputs

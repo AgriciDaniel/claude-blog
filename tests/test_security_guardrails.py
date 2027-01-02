@@ -73,6 +73,15 @@ def test_no_bash_tool_in_any_agent_frontmatter() -> None:
         assert not errors, f"{path}: {errors}"
 
 
+def test_every_agent_omits_consumer_claude_md() -> None:
+    """Agents take instructions from their prompt and brief, not a consumer CLAUDE.md."""
+    paths = sorted(AGENTS_DIR.glob("*.md"))
+    assert paths
+    for path in paths:
+        fields = parse_frontmatter(_read(path))
+        assert fields.get("omitClaudeMd") is True, f"{path}: set omitClaudeMd: true"
+
+
 def test_no_skill_permission_preapprovals_project_policy() -> None:
     """allowed-tools is host-valid, but this project ships no preapproval grants."""
     paths = sorted(SKILLS_DIR.glob("*/SKILL.md"))

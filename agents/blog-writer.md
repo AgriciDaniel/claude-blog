@@ -9,6 +9,7 @@ tools:
   - Read
   - Grep
   - Glob
+omitClaudeMd: true
 ---
 
 ## Trusted bundled inputs
